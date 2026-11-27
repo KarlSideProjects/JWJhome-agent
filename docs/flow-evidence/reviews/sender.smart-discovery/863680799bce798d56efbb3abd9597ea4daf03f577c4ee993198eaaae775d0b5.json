@@ -1,0 +1,16 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "863680799bce798d56efbb3abd9597ea4daf03f577c4ee993198eaaae775d0b5",
+  "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 26bbfd23da1728476a1c3ac68b98ddc05200527b，交付基底 40636b49c8a07b09ebf9564560292b80736ab3bb，前次複核候選 98213d16081bbca4f4a2abb605dd42d7c1ebbdbb。第二次缺陷複核，重新核對直接差異、已讀依賴及所屬合約，git diff --check 通過，flow_checker.py explain 與四份 packet 指紋相符。",
+    "Python 3.11 的九份本機相關測試檔重跑共 183 通過。作者 make-check.log 為 910 通過、18 略過。",
+    "核對 sender.smart-discovery.mmd、sender.pve-local.mmd 與既有 SMART 介面。pve_local.py:106–129 的實體磁碟及 SMART 採集不變，先於可選客體明細，兩段快照保持相同 SMART 資料。快照讀取／SMART、磁碟清單錯誤及 payload 優先退讓測試通過。",
+    "獨立以 UV_NO_SYNC=1、PYTHONDONTWRITEBYTECODE=1、PYTEST_ADDOPTS='-p no:cacheprovider' 重跑同一候選的 make check，910 通過、18 略過，與作者記錄一致。"
+  ],
+  "limitations": [
+    "未部署或連線 PVE 實機，未執行完整 PVE/systemd 安裝驗收、線上 CI 或 HTTPS 逐顆明細驗收。"
+  ]
+}
