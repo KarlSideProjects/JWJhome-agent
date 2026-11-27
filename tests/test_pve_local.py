@@ -180,3 +180,108 @@ def test_untrusted_bin_directory_prevents_execution(monkeypatch):
     monkeypatch.setattr(pve_local.subprocess, 'Popen', lambda *args, **kwargs: pytest.fail('untrusted executable launched'))
     with pytest.raises(OSError, match='untrusted'):
         pve_local._run(['/usr/bin/pvesh'], 1)
+
+
+from hwmonitor_mqtt.collectors.pve import guest_disks
+
+
+def test_current_config_disks_only():
+    ct = guest_disks('lxc', {'rootfs': 'local:vm-100-disk-0,size=8G',
+                             'mp0': '/srv/private,mp=/data,size=1.5G',
+                             'unused0': 'local:old'},
+                     {'status': 'running', 'disk': 0, 'maxdisk': 10})
+    assert ct == [{'slot': 'rootfs', 'mount_path': '/', 'used_bytes': 0, 'total_bytes': 8 * 1024**3},
+                  {'slot': 'mp0', 'mount_path': '/data', 'used_bytes': None, 'total_bytes': 3 * 1024**3 // 2}]
+    vm = guest_disks('qemu', {'scsi0': 'local:vm-101-disk-0,size=32G',
+                              'ide2': 'local:iso/x.iso,media=cdrom',
+                              'ide1': 'local:vm-101-cloudinit,media=disk',
+                              'efidisk0': 'local:secret', 'unused0': 'local:secret'}, {})
+    assert vm == [{'slot': 'scsi0', 'mount_path': None, 'used_bytes': None, 'total_bytes': 32 * 1024**3}]
+    assert guest_disks('lxc', {'mp0': 'local:disk,size=1G'}, {}) is None
+    assert guest_disks('qemu', {}, {}) == []
+
+
+def test_snapshot_prioritizes_smart_and_limits_config_queries():
+    calls = []
+    def runner(args, timeout):
+        endpoint = args[3]
+        calls.append((endpoint, timeout))
+        if endpoint == '/cluster/resources':
+            return json.dumps([{'node': 'node', 'type': 'qemu', 'vmid': i} for i in range(100, 120)] +
+                              [{'node': 'node', 'type': '../qemu', 'vmid': 1}])
+        if endpoint.endswith('/disks/list'):
+            return '[{"devpath":"/dev/sda"}]'
+        if endpoint.endswith('/disks/smart'):
+            return '{}'
+        assert args[-2:] == ['--current', '1']
+        return '{"scsi0":"local:vm-100-disk-0,size=1G", "secret":"hidden"}'
+    snapshot = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: 1)
+    assert [item[0].split('/')[-1] for item in calls[:3]] == ['resources', 'list', 'smart']
+    assert len(calls) == 11
+    assert all(timeout <= .25 for _, timeout in calls[3:])
+    assert sum('guest_disks' in row for row in snapshot['resources']) == 8
+    assert 'secret' not in json.dumps(snapshot)
+    assert all('guest_disks' not in row for row in snapshot['resources'] if row['type'] != 'qemu')
+
+
+def test_legacy_snapshot_and_size_fallback():
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    from hwmonitor_mqtt.clients.pve_snapshot import LocalPveConfig
+
+    class Client:
+        config = LocalPveConfig('cluster', 'node')
+        def resources(self):
+            disk = {'slot': 'scsi0', 'mount_path': None, 'used_bytes': None, 'total_bytes': 1024}
+            return [{'node': 'node', 'type': 'qemu', 'vmid': 100},
+                    {'node': 'node', 'type': 'qemu', 'vmid': 101, 'guest_disks': [disk]}]
+
+    collector = PveCollector(Client())
+    result = collector.poll_once()
+    assert 'disks' not in result['guests'][0]
+    assert result['guests'][1]['disks'][0]['total_bytes'] == 1024
+    import hwmonitor_mqtt.collectors.pve as module
+    original = module.MAX_PAYLOAD_BYTES
+    try:
+        module.MAX_PAYLOAD_BYTES = len(json.dumps(result, separators=(',', ':')).encode()) - 1
+        result = collector.poll_once()
+        assert result['status'] == 'ok'
+        assert all('disks' not in guest for guest in result['guests'])
+    finally:
+        module.MAX_PAYLOAD_BYTES = original
+
+
+def test_config_failure_and_exhausted_budget_leave_disks_unknown():
+    now = [0]
+    def runner(args, timeout):
+        if args[3] == '/cluster/resources':
+            return '[{"node":"node","type":"lxc","vmid":100}]'
+        if args[3].endswith('/disks/list'):
+            return '[]'
+        now[0] = 31
+        raise TimeoutError()
+    result = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: 0, monotonic=lambda: now[0])
+    assert 'guest_disks' not in result['resources'][0]
+    assert result['errors'] == {}
+
+
+def test_full_payload_drops_details_before_disk_space(monkeypatch):
+    from hwmonitor_mqtt.agents import agent_sender_async as sender
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    from hwmonitor_mqtt.clients.pve_snapshot import LocalPveConfig
+
+    class Client:
+        config = LocalPveConfig('cluster', 'node')
+        def resources(self):
+            return [{'node': 'node', 'type': 'qemu', 'vmid': 100, 'maxdisk': 1024,
+                     'guest_disks': [{'slot': 'scsi0', 'mount_path': None, 'used_bytes': None, 'total_bytes': 1024}]}]
+
+    collector = PveCollector(Client())
+    before = collector.poll_once()
+    monkeypatch.setattr(sender, 'pve_collector', collector)
+    full = sender.build_full_payload(now_ts=100)
+    size = len(json.dumps(full, separators=(',', ':')).encode())
+    monkeypatch.setattr(sender, 'MAX_PAYLOAD_BYTES', size - 1)
+    payload = sender.build_full_payload(now_ts=100)
+    guest = payload['virtualization']['guests'][0]
+    assert 'disks' not in guest and guest['disk_space']['total_bytes'] == 1024
+    assert collector.snapshot() == before

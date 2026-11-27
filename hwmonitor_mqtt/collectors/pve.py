@@ -1,7 +1,9 @@
 """Cached PVE guest inventory, independent of the host metric publish loop."""
 
+from decimal import Decimal, InvalidOperation
 import json
 import math
+import re
 import threading
 import time
 
@@ -23,6 +25,75 @@ def _number(value, *, integer=False):
     if value < 0 or (integer and int(value) != value):
         raise PveError("invalid_inventory")
     return int(value) if integer else float(value)
+
+
+_SLOT = {"lxc": re.compile(r"(?:rootfs|mp[0-9]+)\Z"),
+         "qemu": re.compile(r"(?:scsi|sata|virtio|ide)[0-9]+\Z")}
+_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)([KMGTPE]?)", re.IGNORECASE)
+
+
+def _size(value):
+    match = _SIZE.fullmatch(value)
+    if not match:
+        return None
+    try:
+        size = Decimal(match[1]) * 1024 ** (" KMGTPE".index(match[2].upper()) if match[2] else 0)
+        return int(size) if size == int(size) and size <= 2**63 - 1 else None
+    except (InvalidOperation, ValueError, OverflowError):
+        return None
+
+
+def guest_disks(kind, config, resource):
+    """Return only public fields, or None if the config cannot be interpreted."""
+    if kind not in _SLOT or not isinstance(config, dict):
+        return None
+    disks = []
+    for slot, value in config.items():
+        if not isinstance(slot, str) or not _SLOT[kind].fullmatch(slot):
+            continue
+        if not isinstance(value, str) or not value or len(value) > 8192:
+            return None
+        parts = value.split(",")
+        properties = dict(part.split("=", 1) for part in parts if "=" in part)
+        volume = properties.get("volume", properties.get("file", parts[0]))
+        if not volume or volume.startswith(("volume=", "file=")):
+            return None
+        if kind == "qemu" and (volume == "none" or properties.get("media") == "cdrom"
+                               or volume.rsplit("/", 1)[-1].split(":")[-1].endswith("cloudinit")):
+            continue
+        path = "/" if slot == "rootfs" else properties.get("mp") if kind == "lxc" else None
+        if kind == "lxc" and (not isinstance(path, str) or not path.startswith("/") or len(path) > 4096):
+            return None
+        used = None
+        if kind == "lxc" and slot == "rootfs" and resource.get("status") == "running":
+            disk, maximum = resource.get("disk"), resource.get("maxdisk")
+            if type(disk) is int and 0 <= disk <= 2**63 - 1 and (disk != 0 or type(maximum) is int and maximum > 0):
+                used = disk
+        disks.append({"slot": slot, "mount_path": path, "used_bytes": used,
+                      "total_bytes": _size(properties.get("size", ""))})
+    return disks
+
+
+def valid_guest_disks(kind, details):
+    if kind not in _SLOT or not isinstance(details, list) or len(details) > 256:
+        return False
+    seen = set()
+    for disk in details:
+        if not isinstance(disk, dict) or set(disk) != {"slot", "mount_path", "used_bytes", "total_bytes"}:
+            return False
+        slot, path = disk["slot"], disk["mount_path"]
+        if not isinstance(slot, str) or not _SLOT[kind].fullmatch(slot) or slot in seen:
+            return False
+        seen.add(slot)
+        if kind == "qemu" and path is not None or kind == "lxc" and (
+                not isinstance(path, str) or not path.startswith("/") or len(path) > 4096):
+            return False
+        if any(value is not None and (type(value) is not int or not 0 <= value <= 2**63 - 1)
+               for value in (disk["used_bytes"], disk["total_bytes"])):
+            return False
+        if kind == "qemu" and disk["used_bytes"] is not None:
+            return False
+    return True
 
 
 def _guest(row, config):
@@ -72,6 +143,9 @@ def _guest(row, config):
             disk_used = disk_total = None
         if disk_used is not None or disk_total is not None:
             guest["disk_space"] = {"used_bytes": disk_used, "total_bytes": disk_total}
+    details = row.get("guest_disks")
+    if valid_guest_disks(kind, details):
+        guest["disks"] = details
     return guest
 
 
@@ -161,6 +235,9 @@ class PveCollector:
             candidate = {"version": 1, "provider": "pve", "cluster_id": config.cluster_id,
                          "node": config.node, "observed_at": sample_time if sample_time is not None else int(self.wall_clock() if now is None else now),
                          "status": "ok", "guests": guests}
+            if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
+                for guest in guests:
+                    guest.pop("disks", None)
             if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
                 for guest in guests:
                     guest.pop("disk_space", None)

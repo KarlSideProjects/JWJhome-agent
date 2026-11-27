@@ -10,6 +10,8 @@ import stat
 import subprocess
 import time
 
+from hwmonitor_mqtt.collectors.pve import guest_disks
+
 
 _PVESH = "/usr/bin/pvesh"
 _MAX_OUTPUT = 1048576
@@ -17,6 +19,8 @@ _TIMEOUT = 15
 _TOTAL_TIMEOUT = 30
 _MAX_TOTAL = 900000
 _MAX_DISKS = 64
+_MAX_GUEST_CONFIGS = 8
+_CONFIG_TIMEOUT = 0.25
 
 
 def _run(args, timeout):
@@ -73,16 +77,17 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
     deadline = monotonic() + _TOTAL_TIMEOUT
     total = 0
 
-    def get(endpoint, *args):
+    def get(endpoint, *args, timeout=_TIMEOUT, account=True):
         nonlocal total
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise TimeoutError("snapshot deadline")
-        raw = runner([_PVESH, "--noproxy", "get", endpoint, "--output-format", "json", *args], min(_TIMEOUT, remaining))
+        raw = runner([_PVESH, "--noproxy", "get", endpoint, "--output-format", "json", *args], min(timeout, remaining))
         if len(raw.encode() if isinstance(raw, str) else raw) > _MAX_OUTPUT:
             raise ValueError("output too large")
         value = json.loads(raw)
-        total += len(json.dumps(value).encode())
+        if account:
+            total += len(json.dumps(value).encode())
         if total > _MAX_TOTAL:
             raise ValueError("snapshot too large")
         return value
@@ -91,7 +96,8 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         resources = get("/cluster/resources", "--type", "vm")
         if not isinstance(resources, list) or any(not isinstance(row, dict) for row in resources):
             raise ValueError
-        snapshot["resources"] = [row for row in resources if row.get("node") == node]
+        snapshot["resources"] = [{key: value for key, value in row.items() if key != "guest_disks"}
+                                 for row in resources if row.get("node") == node]
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
         snapshot["errors"]["resources"] = "collection_failed"
 
@@ -119,4 +125,25 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
             snapshot["smart"][path] = smart
         except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
             snapshot["errors"].setdefault("smart", {})[path] = "collection_failed"
+    # Config lookups run only after the existing inventory and SMART work.
+    resources = snapshot["resources"] or []
+    eligible = [row for row in resources if row.get("node") == node
+                and row.get("type") in ("lxc", "qemu")
+                and type(row.get("vmid")) is int and 0 < row["vmid"] <= 999999999]
+    # A bounded rotating start gives later guests opportunities on subsequent samples.
+    if eligible:
+        start = int(clock()) % len(eligible)
+        eligible = (eligible[start:] + eligible[:start])[:_MAX_GUEST_CONFIGS]
+    for row in eligible:
+        try:
+            config = get(f"/nodes/{node}/{row['type']}/{row['vmid']}/config", "--current", "1",
+                         timeout=_CONFIG_TIMEOUT, account=False)
+            details = guest_disks(row['type'], config, row)
+            if details is not None:
+                encoded = len(json.dumps(details).encode())
+                if total + encoded <= _MAX_TOTAL:
+                    row['guest_disks'] = details
+                    total += encoded
+        except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
+            continue
     return snapshot

@@ -803,7 +803,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_async.py",
       "kind": "file",
-      "md5": "090f60e8ba60a5110ea26921b4142abd"
+      "md5": "b0674f979c89eb3f96952207dcc3cf8c"
     },
     {
       "path": "tests/test_esp_sender_profile.py",
@@ -1023,7 +1023,7 @@
     {
       "path": "hwmonitor_mqtt/collectors/pve_local.py",
       "kind": "file",
-      "md5": "93f1f397f98ed877e6721ff1b0ff75cc"
+      "md5": "6d82a20da05bc940d765965850328906"
     },
     {
       "path": "hwmonitor_mqtt/platforms/pve_snapshot.py",
@@ -1033,12 +1033,12 @@
     {
       "path": "hwmonitor_mqtt/collectors/pve.py",
       "kind": "file",
-      "md5": "c08f21ec2813f4c54aaf434b2ef694e1"
+      "md5": "5b65b239daa57ac60dfa2b4a439bb2e3"
     },
     {
       "path": "tests/test_pve_local.py",
       "kind": "file",
-      "md5": "75ac6ec72508aaff84dd660ec21d467c"
+      "md5": "dcea3ff005248ebca219c2c1aadfed9f"
     },
     {
       "path": "tests/test_pve_snapshot.py",

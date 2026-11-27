@@ -781,6 +781,10 @@ def build_full_payload(now_ts: Optional[int] = None) -> Dict[str, Any]:
     if (len(json.dumps(payload, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES and
             pve_collector is not None):
         for guest in payload["virtualization"].get("guests", []):
+            guest.pop("disks", None)
+    if (len(json.dumps(payload, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES and
+            pve_collector is not None):
+        for guest in payload["virtualization"].get("guests", []):
             guest.pop("disk_space", None)
     if len(json.dumps(payload, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
         for device in payload.get("disk_smart", {}).get("devices", {}).values():
