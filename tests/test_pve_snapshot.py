@@ -149,3 +149,18 @@ def test_partial_smart_never_refreshes_retained_healthy_disk_time(client, snapsh
     path.write_text(json.dumps(data))
     result = smart.poll_once()
     assert result['status'] == 'ok' and result['observed_at'] == 3010
+
+
+def test_failed_collection_omits_disk_details_without_mutating_last_good(client, snapshot):
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    path, data = snapshot
+    data['resources'] = [{'node': 'node1', 'type': 'qemu', 'vmid': 100,
+                          'guest_disks': [{'slot': 'scsi0', 'mount_path': None,
+                                           'used_bytes': None, 'total_bytes': 100}]}]
+    path.write_text(json.dumps(data))
+    collector = PveCollector(client)
+    assert collector.poll_once()['guests'][0]['disks']
+    client.clock = lambda: 1701
+    error = collector.poll_once()
+    assert error['status'] == 'error' and 'disks' not in error['guests'][0]
+    assert collector._last_good['guests'][0]['disks']

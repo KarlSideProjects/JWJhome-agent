@@ -289,7 +289,8 @@ def test_full_payload_drops_details_before_disk_space(monkeypatch):
 
 def test_round_robin_cache_and_expiry_with_slow_cli():
     now = [0.0]
-    resources = [{'node': 'node', 'type': 'qemu', 'vmid': i} for i in range(100, 109)]
+    resources = [{'node': 'node', 'type': 'qemu', 'vmid': i, 'name': f'vm-{i}',
+                  'status': 'running', 'uptime': 100} for i in range(100, 109)]
     queries = []
     ready = []
     failures = {101}
@@ -342,7 +343,7 @@ def test_cache_eight_guests_and_core_snapshot_written_before_queries():
         endpoint = args[3]
         if endpoint == '/cluster/resources':
             return json.dumps([{'node': 'node', 'type': 'lxc', 'vmid': i, 'status': 'running',
-                                'disk': 0, 'maxdisk': 100} for i in range(100, 108)])
+                                'disk': 0, 'maxdisk': 100, 'name': f'ct-{i}', 'uptime': 100} for i in range(100, 108)])
         if endpoint.endswith('/disks/list'):
             return '[]'
         assert seen and seen[-1]['disks'] == []
@@ -364,7 +365,8 @@ def test_slow_guest_gets_full_timeout_on_later_sample():
     def runner(args, timeout):
         endpoint = args[3]
         if endpoint == '/cluster/resources':
-            return json.dumps([{'node': 'node', 'type': 'qemu', 'vmid': i} for i in range(100, 104)])
+            return json.dumps([{'node': 'node', 'type': 'qemu', 'vmid': i, 'name': f'vm-{i}',
+                                'status': 'running', 'uptime': 100} for i in range(100, 104)])
         if endpoint.endswith('/disks/list'):
             return '[]'
         vmid = int(endpoint.split('/')[-2])
@@ -380,3 +382,56 @@ def test_slow_guest_gets_full_timeout_on_later_sample():
                                     monotonic=lambda: now[0], previous=previous)
     assert set(attempts) == set(range(100, 104))
     assert all('guest_disks' in row for row in previous['resources'])
+
+
+def test_cache_requires_matching_name_and_running_uptime():
+    old_disk = {'slot': 'mp0', 'mount_path': '/private', 'used_bytes': None, 'total_bytes': 1024}
+    old = {'node': 'node', 'type': 'lxc', 'vmid': 100, 'name': 'old', 'status': 'running',
+           'uptime': 100, 'guest_disks': [old_disk], 'guest_disks_at': 100}
+    for changes in ({'name': 'new'}, {'uptime': 1}, {'uptime': None}, {'name': None},
+                    {'status': 'stopped'}, {'uptime': 0}):
+        row = {key: value for key, value in old.items() if not key.startswith('guest_disks')}
+        row.update(changes)
+        ready = []
+        def runner(args, timeout):
+            if args[3] == '/cluster/resources':
+                return json.dumps([row])
+            if args[3].endswith('/disks/list'):
+                return '[]'
+            raise TimeoutError()
+        result = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: 110,
+                                  previous={'node': 'node', 'resources': [old]},
+                                  on_ready=lambda data: ready.append(json.loads(json.dumps(data))))
+        assert 'guest_disks' not in ready[0]['resources'][0]
+        assert 'guest_disks' not in result['resources'][0]
+
+
+def test_disk_list_failure_keeps_cache_and_rotation():
+    rows = [{'node': 'node', 'type': 'qemu', 'vmid': i, 'name': f'vm-{i}',
+             'status': 'running', 'uptime': 200} for i in range(100, 103)]
+    old = dict(rows[0], uptime=100, guest_disks_at=100,
+               guest_disks=[{'slot': 'scsi0', 'mount_path': None, 'used_bytes': None, 'total_bytes': 100}])
+    calls = []
+    def runner(args, timeout):
+        endpoint = args[3]
+        if endpoint == '/cluster/resources':
+            return json.dumps(rows)
+        if endpoint.endswith('/disks/list'):
+            raise TimeoutError()
+        calls.append(endpoint)
+        raise TimeoutError()
+    ready = []
+    result = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: 110,
+                              previous={'node': 'node', 'resources': [old], 'guest_disks_cursor': 2},
+                              on_ready=lambda data: ready.append(json.loads(json.dumps(data))))
+    assert result['disks'] is None and result['errors']['disks'] == 'collection_failed'
+    assert ready[0]['resources'][0]['guest_disks'] == old['guest_disks']
+    assert calls[0].endswith('/102/config')
+
+
+def test_cloudinit_official_names_are_excluded():
+    from hwmonitor_mqtt.collectors.pve import guest_disks
+    for volume in ('local:100/vm-100-cloudinit.raw', 'local:vm-100-cloudinit.qcow2',
+                   'local:cloudinit', '/path/vm-100-cloudinit.vmdk'):
+        assert guest_disks('qemu', {'ide0': volume}, {}) == []
+    assert guest_disks('qemu', {'ide0': 'local:100/vm-100-disk-0.raw'}, {})[0]['slot'] == 'ide0'

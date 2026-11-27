@@ -29,6 +29,7 @@ def _number(value, *, integer=False):
 
 _SLOT = {"lxc": re.compile(r"(?:rootfs|mp[0-9]+)\Z"),
          "qemu": re.compile(r"(?:scsi|sata|virtio|ide)[0-9]+\Z")}
+_CLOUDINIT = re.compile(r"[:/](?:vm-[0-9]+-)?cloudinit(?:\.(?:raw|qcow|qcow2|qed|vmdk|cloop))?$")
 _SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)([KMGTPE]?)", re.IGNORECASE)
 
 
@@ -59,7 +60,7 @@ def guest_disks(kind, config, resource):
         if not volume or volume.startswith(("volume=", "file=")):
             return None
         if kind == "qemu" and (volume == "none" or properties.get("media") == "cdrom"
-                               or volume.rsplit("/", 1)[-1].split(":")[-1].endswith("cloudinit")):
+                               or _CLOUDINIT.search(volume)):
             continue
         path = "/" if slot == "rootfs" else properties.get("mp") if kind == "lxc" else None
         if kind == "lxc" and (not isinstance(path, str) or not path.startswith("/") or len(path) > 4096):
@@ -249,6 +250,9 @@ class PveCollector:
         except (PveError, AttributeError, TypeError, ValueError) as error:
             code = str(error) if isinstance(error, PveError) else "invalid_inventory"
             snapshot = dict(self._last_good or self._envelope(config, "error"))
+            if "guests" in snapshot:
+                snapshot["guests"] = [{key: value for key, value in guest.items() if key != "disks"}
+                                      for guest in snapshot["guests"]]
             snapshot["status"], snapshot["error"] = "error", code[:64]
         with self._lock:
             self._snapshot = snapshot

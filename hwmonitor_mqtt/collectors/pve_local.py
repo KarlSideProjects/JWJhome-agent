@@ -111,7 +111,7 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         snapshot["disks"] = disks
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
         snapshot["errors"]["disks"] = "collection_failed"
-        return snapshot
+        disks = []
 
     if len(disks) > _MAX_DISKS:
         snapshot["errors"]["disk_limit"] = len(disks) - _MAX_DISKS
@@ -142,7 +142,12 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         old = cached.get((row["type"], row["vmid"]), {})
         observed = old.get("guest_disks_at")
         details = old.get("guest_disks")
-        if (type(observed) is int and 0 <= snapshot["observed_at"] - observed <= _CONFIG_MAX_AGE
+        name, old_name = row.get("name"), old.get("name")
+        uptime, old_uptime = row.get("uptime"), old.get("uptime")
+        if (isinstance(name, str) and name and name == old_name
+                and row.get("status") == old.get("status") == "running"
+                and type(uptime) is int and type(old_uptime) is int and 0 < old_uptime <= uptime
+                and type(observed) is int and 0 <= snapshot["observed_at"] - observed <= _CONFIG_MAX_AGE
                 and valid_guest_disks(row["type"], details)):
             encoded = len(json.dumps(details).encode()) + 64
             if total + encoded > _MAX_TOTAL:

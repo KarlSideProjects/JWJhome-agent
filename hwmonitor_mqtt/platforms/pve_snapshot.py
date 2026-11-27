@@ -5,6 +5,7 @@ import grp
 import json
 import os
 import secrets
+import sys
 import stat
 
 from hwmonitor_mqtt.collectors.pve_local import collect_snapshot
@@ -58,6 +59,10 @@ def _read_previous(dir_fd, gid):
         return None
 
 
+class UntrustedSnapshotError(OSError):
+    pass
+
+
 def _write_snapshot(dir_fd, snapshot, gid):
     data = json.dumps(snapshot, allow_nan=False, separators=(',', ':')).encode('utf-8')
     if len(data) > _MAX_BYTES:
@@ -68,7 +73,7 @@ def _write_snapshot(dir_fd, snapshot, gid):
         pass
     else:
         if not stat.S_ISREG(existing.st_mode):
-            raise OSError('invalid snapshot target')
+            raise UntrustedSnapshotError('invalid snapshot target')
     name = '.snapshot-' + secrets.token_hex(16)
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
                  0o600, dir_fd=dir_fd)
@@ -98,8 +103,25 @@ def main():
     fd = _open_directory(gid)
     try:
         previous = _read_previous(fd, gid)
-        snapshot = collect_snapshot(previous=previous, on_ready=lambda value: _write_snapshot(fd, value, gid))
-        _write_snapshot(fd, snapshot, gid)
+        core = None
+        def disk_state(value):
+            return json.dumps([value.get('guest_disks_cursor'),
+                               [row.get('guest_disks') for row in value.get('resources') or []]])
+        def write_core(value):
+            nonlocal core
+            _write_snapshot(fd, value, gid)
+            core = disk_state(value)
+        snapshot = collect_snapshot(previous=previous, on_ready=write_core)
+        if core is None:
+            _write_snapshot(fd, snapshot, gid)
+        elif disk_state(snapshot) != core:
+            _validate_directory(fd, final=True, gid=gid)
+            try:
+                _write_snapshot(fd, snapshot, gid)
+            except UntrustedSnapshotError:
+                raise
+            except (OSError, ValueError):
+                print('optional guest disk snapshot write failed', file=sys.stderr)
     finally:
         os.close(fd)
 
