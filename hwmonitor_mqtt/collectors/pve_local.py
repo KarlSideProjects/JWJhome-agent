@@ -10,7 +10,7 @@ import stat
 import subprocess
 import time
 
-from hwmonitor_mqtt.collectors.pve import guest_disks, valid_guest_disks
+from hwmonitor_mqtt.collectors.pve import guest_disks
 
 
 _PVESH = "/usr/bin/pvesh"
@@ -22,7 +22,6 @@ _MAX_DISKS = 64
 _MAX_GUEST_CONFIGS = 9
 _CONFIG_TIMEOUT = 2
 _CONFIG_BUDGET = 4
-_CONFIG_MAX_AGE = 600
 
 
 def _run(args, timeout):
@@ -134,33 +133,6 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
                        and type(row.get("vmid")) is int and 0 < row["vmid"] <= 999999999),
                       key=lambda row: (row["type"], row["vmid"]))
     previous = previous if isinstance(previous, dict) and previous.get("node") == node else {}
-    old_rows = previous.get("resources")
-    old_rows = old_rows if isinstance(old_rows, list) else []
-    cached = {(row.get("type"), row.get("vmid")): row for row in old_rows if isinstance(row, dict)
-              and row.get("type") in ("lxc", "qemu") and type(row.get("vmid")) is int}
-    for row in eligible:
-        old = cached.get((row["type"], row["vmid"]), {})
-        observed = old.get("guest_disks_at")
-        details = old.get("guest_disks")
-        name, old_name = row.get("name"), old.get("name")
-        uptime, old_uptime = row.get("uptime"), old.get("uptime")
-        if (isinstance(name, str) and name and name == old_name
-                and row.get("status") == old.get("status") == "running"
-                and type(uptime) is int and type(old_uptime) is int and 0 < old_uptime <= uptime
-                and type(observed) is int and 0 <= snapshot["observed_at"] - observed <= _CONFIG_MAX_AGE
-                and valid_guest_disks(row["type"], details)):
-            encoded = len(json.dumps(details).encode()) + 64
-            if total + encoded > _MAX_TOTAL:
-                continue
-            total += encoded
-            row["guest_disks"] = [dict(disk) for disk in details]
-            row["guest_disks_at"] = observed
-            # Usage is sampled with this resource record, not the cached config.
-            for disk in row["guest_disks"]:
-                if disk["slot"] == "rootfs":
-                    used, maximum = row.get("disk"), row.get("maxdisk")
-                    disk["used_bytes"] = used if (row.get("status") == "running" and type(used) is int
-                        and 0 <= used <= 2**63 - 1 and (used != 0 or type(maximum) is int and maximum > 0)) else None
     cursor = previous.get("guest_disks_cursor", 0)
     cursor = cursor if type(cursor) is int and cursor >= 0 else 0
     snapshot["guest_disks_cursor"] = cursor % len(eligible) if eligible else 0
@@ -179,11 +151,10 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
             details = guest_disks(row['type'], config, row)
             if details is not None:
                 encoded = len(json.dumps(details).encode()) + 64
-                old_size = len(json.dumps(row['guest_disks']).encode()) + 64 if 'guest_disks' in row else 0
-                if total - old_size + encoded <= _MAX_TOTAL:
+                if total + encoded <= _MAX_TOTAL:
                     row['guest_disks'] = details
                     row['guest_disks_at'] = snapshot["observed_at"]
-                    total += encoded - old_size
+                    total += encoded
         except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
             continue
     return snapshot

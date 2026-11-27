@@ -159,6 +159,7 @@ class PveCollector:
         self._thread = None
         self._last_good = None
         self._baselines = {}
+        self._disk_times = {}
         self._snapshot = self._envelope(getattr(client, "config", None), "error" if client else "unconfigured")
         if client:
             self._snapshot["error"] = "not_observed"
@@ -169,9 +170,18 @@ class PveCollector:
                     "node": config.node if config else None, "observed_at": None, "status": status}
         return snapshot
 
+    def _filtered(self, snapshot):
+        result = json.loads(json.dumps(snapshot))
+        now = self.wall_clock()
+        for guest in result.get("guests", []):
+            observed = self._disk_times.get(guest["id"])
+            if type(observed) is not int or not 0 <= now - observed <= 600:
+                guest.pop("disks", None)
+        return result
+
     def snapshot(self):
         with self._lock:
-            return json.loads(json.dumps(self._snapshot))
+            return self._filtered(self._snapshot)
 
     def capacity_error(self):
         with self._lock:
@@ -198,10 +208,38 @@ class PveCollector:
                 if sample_time < previous_time:
                     raise PveError("invalid_snapshot")
                 if sample_time == previous_time:
+                    candidate = json.loads(json.dumps(self._last_good))
+                    by_id = {guest["id"]: guest for guest in candidate["guests"]}
+                    disk_times = {}
+                    for guest in by_id.values():
+                        guest.pop("disks", None)
+                    refreshed = set()
+                    for row in rows:
+                        current = _guest(row, config)
+                        if current is None or current["id"] not in by_id:
+                            continue
+                        if current["id"] in refreshed:
+                            raise PveError("invalid_inventory")
+                        refreshed.add(current["id"])
+                        prior = by_id[current["id"]]
+                        if any(current.get(key) != prior.get(key) for key in
+                               ("name", "status", "uptime", "node", "type", "vmid", "disk_space")):
+                            continue
+                        timestamp = row.get("guest_disks_at")
+                        if ("disks" in current and type(timestamp) is int and timestamp == sample_time
+                                and 0 <= self.wall_clock() - timestamp <= 600):
+                            prior["disks"] = current["disks"]
+                            disk_times[current["id"]] = timestamp
+                    if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
+                        for guest in by_id.values():
+                            guest.pop("disks", None)
+                        disk_times = {}
                     with self._lock:
-                        self._snapshot = self._last_good
-                        return json.loads(json.dumps(self._snapshot))
+                        self._last_good = self._snapshot = candidate
+                        self._disk_times = disk_times
+                        return self._filtered(self._snapshot)
             guests = []
+            disk_times = {}
             seen = set()
             baselines = dict(self._baselines)
             observed = sample_time if sample_time is not None else self.monotonic()
@@ -212,6 +250,12 @@ class PveCollector:
                 if guest["id"] in seen:
                     raise PveError("invalid_inventory")
                 seen.add(guest["id"])
+                timestamp = row.get("guest_disks_at")
+                if ("disks" in guest and type(sample_time) is int and type(timestamp) is int
+                        and timestamp == sample_time and 0 <= self.wall_clock() - timestamp <= 600):
+                    disk_times[guest["id"]] = timestamp
+                else:
+                    guest.pop("disks", None)
                 counters = tuple(_number(row.get(key), integer=True) for key in ("netin", "netout", "diskread", "diskwrite"))
                 if any(value is not None and value > 2**63 - 1 for value in counters):
                     raise PveError("invalid_inventory")
@@ -244,7 +288,6 @@ class PveCollector:
                     guest.pop("disk_space", None)
             if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
                 raise PveError("capacity_error")
-            self._last_good = candidate
             self._baselines = {key: value for key, value in baselines.items() if key in seen}
             snapshot = candidate
         except (PveError, AttributeError, TypeError, ValueError) as error:
@@ -256,7 +299,10 @@ class PveCollector:
             snapshot["status"], snapshot["error"] = "error", code[:64]
         with self._lock:
             self._snapshot = snapshot
-            return json.loads(json.dumps(snapshot))
+            if snapshot.get("status") == "ok":
+                self._last_good = snapshot
+                self._disk_times = disk_times
+            return self._filtered(snapshot)
 
     def start(self):
         if self._thread and self._thread.is_alive():
