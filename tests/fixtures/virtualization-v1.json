@@ -34,6 +34,10 @@
         "uptime": 120,
         "vcpus": 2,
         "memory_basis": "pve",
+        "disk_space": {
+          "used_bytes": null,
+          "total_bytes": 34359738368
+        },
         "cpu": {
           "percent_total": 25
         },

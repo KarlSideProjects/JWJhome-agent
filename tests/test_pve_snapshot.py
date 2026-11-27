@@ -73,7 +73,7 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
 
     path, data = snapshot
     data['resources'] = [
-        {'node': 'node1', 'type': 'qemu', 'vmid': 101, 'status': 'running', 'netin': 100},
+        {'node': 'node1', 'type': 'qemu', 'vmid': 101, 'status': 'running', 'netin': 100, 'disk': 0, 'maxdisk': 500},
         {'node': 'node1', 'type': 'lxc', 'vmid': 102, 'status': 'stopped'},
     ]
     data['smart']['/dev/sda'] = {'health': 'FAILED'}
@@ -84,8 +84,10 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
     first = guests.poll_once()
     assert first['observed_at'] == 1000
     assert [g['type'] for g in first['guests']] == ['qemu', 'lxc']
+    assert first['guests'][0]['disk_space'] == {'used_bytes': None, 'total_bytes': 500}
     assert smart.poll_once()['status'] == 'critical'
     data['resources'][0]['netin'] = 200
+    data['resources'][0]['maxdisk'] = 600
     path.write_text(json.dumps(data))
     assert guests.poll_once() == first
     data['observed_at'] = 1010
@@ -94,6 +96,7 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
     path.write_text(json.dumps(data))
     refreshed = guests.poll_once()
     assert refreshed['guests'][0]['network_io']['total']['rate']['rx_bytes_per_s'] == 10
+    assert refreshed['guests'][0]['disk_space']['total_bytes'] == 600
     failed = smart.poll_once()
     assert failed['partial'] and failed['errors']['/dev/sda'] == 'collection_failed'
     assert failed['status'] == 'critical' and failed['alerts']

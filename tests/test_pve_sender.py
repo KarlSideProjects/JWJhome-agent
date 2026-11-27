@@ -87,6 +87,24 @@ def test_snapshot_maps_resources_to_fixture_contract_and_filters_node(monkeypatc
     }
 
 
+@pytest.mark.parametrize("kind,status,disk,total,expected", [
+    ("lxc", "running", 0, 100, {"used_bytes": 0, "total_bytes": 100}),
+    ("lxc", "running", 40, 0, {"used_bytes": 40, "total_bytes": 0}),
+    ("lxc", "stopped", 0, 100, None),
+    ("qemu", "running", 55, 100, {"used_bytes": None, "total_bytes": 100}),
+    ("qemu", "stopped", 0, 0, None),
+    ("qemu", "running", None, None, None),
+])
+def test_guest_disk_space_uses_only_trusted_pve_values(kind, status, disk, total, expected):
+    class Api:
+        config = config("https://pve.example:8006")
+        def resources(self):
+            return [{"type": kind, "vmid": 100, "node": "node-a", "status": status,
+                     "disk": disk, "maxdisk": total, "diskread": 987}]
+    guest = PveCollector(Api()).poll_once(now=1000)["guests"][0]
+    assert guest.get("disk_space") == expected
+
+
 def test_guest_io_rates_use_monotonic_intervals_and_reset_unknown_baselines():
     class Clock:
         value = 100.0
@@ -138,7 +156,7 @@ def test_snapshot_uses_the_shared_virtualization_v1_fixture():
         def resources(self):
             return [
                 {"type": "qemu", "vmid": 100, "node": "pve-node-a", "name": "web-vm", "status": "running",
-                 "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648},
+                 "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648, "maxdisk": 34359738368},
                 {"type": "lxc", "vmid": 101, "node": "pve-node-a", "name": "db-ct", "status": "stopped",
                  "uptime": 0, "maxcpu": 1, "maxmem": 1073741824},
             ]
@@ -153,7 +171,7 @@ def test_verified_tls_api_fixture_flows_through_client_and_collector(tmp_path):
                     "-addext", "subjectAltName=DNS:localhost"], check=True, capture_output=True)
     raw = [
         {"type": "qemu", "vmid": 100, "node": "pve-node-a", "name": "web-vm", "status": "running",
-         "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648},
+         "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648, "maxdisk": 34359738368},
         {"type": "lxc", "vmid": 101, "node": "pve-node-a", "name": "db-ct", "status": "stopped",
          "uptime": 0, "maxcpu": 1, "maxmem": 1073741824},
     ]

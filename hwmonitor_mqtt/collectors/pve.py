@@ -52,7 +52,7 @@ def _guest(row, config):
     if max(used or 0, total or 0) > 2**63 - 1:
         raise PveError("invalid_inventory")
     percent = round(100 * used / total, 1) if used is not None and total else None
-    return {
+    guest = {
         "id": f"{config.cluster_id}:{kind}:{vmid}", "vmid": vmid, "type": kind, "node": config.node,
         "name": name, "status": status, "uptime": _number(row.get("uptime"), integer=True),
         "vcpus": vcpus, "memory_basis": "pve",
@@ -61,6 +61,16 @@ def _guest(row, config):
         "network_io": {"total": {"rate": {"rx_bytes_per_s": None, "tx_bytes_per_s": None}}},
         "disk_io": {"total": {"rate": {"read_bytes_per_s": None, "write_bytes_per_s": None}}},
     }
+    if kind == "qemu" or status == "running":
+        disk_used = _number(row.get("disk"), integer=True) if kind == "lxc" else None
+        disk_total = _number(row.get("maxdisk"), integer=True)
+        if max(disk_used or 0, disk_total or 0) > 2**63 - 1:
+            raise PveError("invalid_inventory")
+        if kind == "qemu" and disk_total == 0:
+            disk_total = None
+        if disk_used is not None or disk_total is not None:
+            guest["disk_space"] = {"used_bytes": disk_used, "total_bytes": disk_total}
+    return guest
 
 
 class PveCollector:
