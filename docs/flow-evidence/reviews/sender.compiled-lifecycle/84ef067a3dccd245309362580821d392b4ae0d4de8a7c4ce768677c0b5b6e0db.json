@@ -1,0 +1,19 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "84ef067a3dccd245309362580821d392b4ae0d4de8a7c4ce768677c0b5b6e0db",
+  "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 5695a313584d992d090be889eabb7a69535e3fd8，整批基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597。本次為 682fe7b 完整獨立審查後第一輪針對缺陷的複核。核對封包與工作樹解釋的指紋一致，並把其 87 份直接輸入版本的 SHA-256 與行數對到兩個 Git commit。",
+    "在已確認乾淨的候選上，以 Python 3.11 重跑 PYTHONPATH=. make check，890 通過、18 跳過。使用提供的 focused.json 完整命令和 PYTHONPATH 重跑 tests/test_pve_sender.py、tests/test_pve_snapshot.py、tests/test_pve_local.py，83 通過。原收據記錄的是上次 HEAD，這次的獨立執行已綁定新候選。兩次退出碼皆為 0。",
+    "git diff --check 及工作樹乾淨檢查通過。用指定基底執行 flow_checker.py check，只回報新指紋尚缺這四份現行審查。",
+    "複核 docs/flows/sender.compiled-lifecycle.mmd:1–62、基底相同的 sender.build、sender.distribution 契約，及初審查閱的 scripts/build_sender_package.py:42–64、103–124 和 hwmonitor_mqtt/platforms/installers/pve.py:84–108。原生編譯入口仍走同一個 HTTPS 採集及 Linux 完整訊息發布路徑。修改發生在採集與訊息大小檢查。",
+    "初審的 600 台相同 QEMU 輸入在基底與修正後都發布完整客機清單；舊候選產生 capacity_error。另確認只有完整 MQTT 訊息超過 256 KiB 時仍可省略選用的磁碟欄位，快照不受更動，原有超限錯誤仍有效。覆核 hwmonitor_mqtt/agents/agent_sender_async.py:779–793、923–944 和 hwmonitor_mqtt/transport/mqtt.py:51–61，大小檢查與 MQTT 使用相同 JSON 分隔符號。",
+    "docs/flow-manifest.json:2602 已將 tests/fixtures/virtualization-v1.json 納入編譯生命週期功能輸入。唯讀模擬只修改 fixture 位元組，該流程指紋確實改變。原 TLS 與編譯安裝、取消和復原測試隨全套通過。"
+  ],
+  "limitations": [
+    "本次重播使用合成 PVE 資源、本機 HTTPS fixture、本機替代 MQTT client 與安裝 fixture。未部署、未重新編譯或執行 PVE 實機驗收。",
+    "獨立模型用量未取得。"
+  ]
+}

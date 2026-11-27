@@ -1,0 +1,19 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "74ab50c03859829900da7f1a7e254715624fd4b38da0ad9da6f4c97df0fd0ed0",
+  "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 5695a313584d992d090be889eabb7a69535e3fd8，整批基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597。本次為 682fe7b 完整獨立審查後第一輪針對缺陷的複核。核對封包與工作樹解釋的指紋一致，並把其 8 份直接輸入版本的 SHA-256 與行數對到兩個 Git commit。",
+    "在已確認乾淨的候選上，以 Python 3.11 重跑 PYTHONPATH=. make check，890 通過、18 跳過。使用提供的 focused.json 完整命令和 PYTHONPATH 重跑 tests/test_pve_sender.py、tests/test_pve_snapshot.py、tests/test_pve_local.py，83 通過。原收據記錄的是上次 HEAD，這次的獨立執行已綁定新候選。兩次退出碼皆為 0。",
+    "git diff --check 及工作樹乾淨檢查通過。用指定基底執行 flow_checker.py check，只回報新指紋尚缺這四份現行審查。",
+    "複核 docs/flows/sender.smart-discovery.mmd:1–36 及有變更的 sender.pve-local.mmd:1–28。封包確認本流程直接輸入沒有變化。沿用初審查閱的 hwmonitor_mqtt/collectors/smart.py:27–146 和 hwmonitor_mqtt/clients/pve_snapshot.py:19–110。各採集器仍各自保存本機快照讀取狀態。",
+    "完整 MQTT 恰超過上限時先省略客機的選用磁碟欄位。實際本機發布模擬確認 SMART 原始屬性、關鍵讀數與警報保留；仍超限時原有原始屬性濾除與虛擬化容量錯誤繼續生效，關鍵讀數保留。SMART 探測和本機部分失敗保留警報相關測試隨全套通過。",
+    "唯讀模擬僅改 fixture 位元組會經 sender.pve-local 相依變更本流程指紋。"
+  ],
+  "limitations": [
+    "本次重播使用合成 PVE 資源、本機 HTTPS fixture、本機替代 MQTT client 與安裝 fixture。未部署、未重新編譯或執行 PVE 實機驗收。",
+    "獨立模型用量未取得。"
+  ]
+}

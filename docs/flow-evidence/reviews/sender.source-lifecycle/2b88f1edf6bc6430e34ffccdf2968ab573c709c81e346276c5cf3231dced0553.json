@@ -1,0 +1,19 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "2b88f1edf6bc6430e34ffccdf2968ab573c709c81e346276c5cf3231dced0553",
+  "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 5695a313584d992d090be889eabb7a69535e3fd8，整批基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597。本次為 682fe7b 完整獨立審查後第一輪針對缺陷的複核。核對封包與工作樹解釋的指紋一致，並把其 120 份直接輸入版本的 SHA-256 與行數對到兩個 Git commit。",
+    "在已確認乾淨的候選上，以 Python 3.11 重跑 PYTHONPATH=. make check，890 通過、18 跳過。使用提供的 focused.json 完整命令和 PYTHONPATH 重跑 tests/test_pve_sender.py、tests/test_pve_snapshot.py、tests/test_pve_local.py，83 通過。原收據記錄的是上次 HEAD，這次的獨立執行已綁定新候選。兩次退出碼皆為 0。",
+    "git diff --check 及工作樹乾淨檢查通過。用指定基底執行 flow_checker.py check，只回報新指紋尚缺這四份現行審查。",
+    "複核 docs/flows/sender.source-lifecycle.mmd:1–57 及相依 sender.pve-local.mmd:1–28。封包及候選差異確認此流程的直接輸入未變，sender.distribution 亦未變；相依的本機採集與完整 MQTT 訊息已有確定的修正。沿用初審查閱的 scripts/source_pve.py:57–280 與安裝單元與快照契約。",
+    "原生 PVE 來源安裝經 PveSnapshotClient 進入同一採集器。600 台資源重播保留完整清單，重複取樣保留原快照，新取樣保留 I/O；只在完整 MQTT 訊息超限時省略選用欄位也保留客機。原先可正常使用的大型清單現在恢復。來源 bootstrap、安裝與回滾 fixture 隨全套通過。",
+    "唯讀模擬僅改 fixtures/virtualization-v1.json 的位元組，經 PVE 本機流程相依關係使本流程指紋改變。"
+  ],
+  "limitations": [
+    "本次重播使用合成 PVE 資源、本機 HTTPS fixture、本機替代 MQTT client 與安裝 fixture。未部署、未重新編譯或執行 PVE 實機驗收。",
+    "獨立模型用量未取得。"
+  ]
+}

@@ -3736,6 +3736,34 @@
       "reviewer": "independent Orca reviewer orca_session_id:5586d958-f9c4-4e36-a14c-b71d26ff0c3b",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e6c0b4afd1b0b35cbb29933be8fb3082d5f6e53e9c730e827c7a055e2981b937.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "74ab50c03859829900da7f1a7e254715624fd4b38da0ad9da6f4c97df0fd0ed0",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/74ab50c03859829900da7f1a7e254715624fd4b38da0ad9da6f4c97df0fd0ed0.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "2b88f1edf6bc6430e34ffccdf2968ab573c709c81e346276c5cf3231dced0553",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/2b88f1edf6bc6430e34ffccdf2968ab573c709c81e346276c5cf3231dced0553.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "84ef067a3dccd245309362580821d392b4ae0d4de8a7c4ce768677c0b5b6e0db",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/84ef067a3dccd245309362580821d392b4ae0d4de8a7c4ce768677c0b5b6e0db.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "bde45324a079292df0c2dbbcac440ac743d04939681526321c124754f67dbb7c",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/bde45324a079292df0c2dbbcac440ac743d04939681526321c124754f67dbb7c.json"
     }
   ],
   "policy_inputs": [
