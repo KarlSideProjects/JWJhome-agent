@@ -40,6 +40,24 @@ def _open_directory(gid):
         raise
 
 
+
+def _read_previous(dir_fd, gid):
+    try:
+        fd = os.open('snapshot.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dir_fd)
+        with os.fdopen(fd, 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != gid
+                    or stat.S_IMODE(info.st_mode) != 0o640 or info.st_size > _MAX_BYTES):
+                return None
+            raw = stream.read(_MAX_BYTES + 1)
+        if len(raw) > _MAX_BYTES:
+            return None
+        data = json.loads(raw)
+        return data if isinstance(data, dict) and data.get('version') == 1 else None
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
 def _write_snapshot(dir_fd, snapshot, gid):
     data = json.dumps(snapshot, allow_nan=False, separators=(',', ':')).encode('utf-8')
     if len(data) > _MAX_BYTES:
@@ -79,7 +97,9 @@ def main():
     gid = grp.getgrnam(_GROUP).gr_gid
     fd = _open_directory(gid)
     try:
-        _write_snapshot(fd, collect_snapshot(), gid)
+        previous = _read_previous(fd, gid)
+        snapshot = collect_snapshot(previous=previous, on_ready=lambda value: _write_snapshot(fd, value, gid))
+        _write_snapshot(fd, snapshot, gid)
     finally:
         os.close(fd)
 

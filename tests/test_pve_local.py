@@ -58,7 +58,7 @@ def test_successful_snapshot():
     assert result == {'version': 1, 'node': 'host', 'observed_at': 10,
                       'resources': [{'node': 'host', 'vmid': 100}],
                       'disks': [{'devpath': '/dev/sda'}],
-                      'smart': {'/dev/sda': {'health': 'PASSED'}}, 'errors': {}}
+                      'smart': {'/dev/sda': {'health': 'PASSED'}}, 'errors': {}, 'guest_disks_cursor': 0}
 
 
 def test_fqdn_uses_proxmox_short_node():
@@ -217,9 +217,9 @@ def test_snapshot_prioritizes_smart_and_limits_config_queries():
         return '{"scsi0":"local:vm-100-disk-0,size=1G", "secret":"hidden"}'
     snapshot = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: 1)
     assert [item[0].split('/')[-1] for item in calls[:3]] == ['resources', 'list', 'smart']
-    assert len(calls) == 11
-    assert all(timeout <= .25 for _, timeout in calls[3:])
-    assert sum('guest_disks' in row for row in snapshot['resources']) == 8
+    assert len(calls) == 12
+    assert all(timeout <= 2 for _, timeout in calls[3:])
+    assert sum('guest_disks' in row for row in snapshot['resources']) == 9
     assert 'secret' not in json.dumps(snapshot)
     assert all('guest_disks' not in row for row in snapshot['resources'] if row['type'] != 'qemu')
 
@@ -285,3 +285,98 @@ def test_full_payload_drops_details_before_disk_space(monkeypatch):
     guest = payload['virtualization']['guests'][0]
     assert 'disks' not in guest and guest['disk_space']['total_bytes'] == 1024
     assert collector.snapshot() == before
+
+
+def test_round_robin_cache_and_expiry_with_slow_cli():
+    now = [0.0]
+    resources = [{'node': 'node', 'type': 'qemu', 'vmid': i} for i in range(100, 109)]
+    queries = []
+    ready = []
+    failures = {101}
+
+    def runner(args, timeout):
+        endpoint = args[3]
+        if endpoint == '/cluster/resources':
+            return json.dumps(resources)
+        if endpoint.endswith('/disks/list'):
+            return '[{"devpath":"/dev/sda"}]'
+        if endpoint.endswith('/disks/smart'):
+            return '{"health":"PASSED"}'
+        vmid = int(endpoint.split('/')[-2])
+        queries.append(vmid)
+        duration = .4 if vmid % 2 == 0 else 1.0
+        assert timeout <= 2
+        if duration > timeout:
+            now[0] += timeout
+            raise TimeoutError()
+        now[0] += duration
+        if vmid in failures:
+            raise RuntimeError()
+        return '{"scsi0":"local:vm-100-disk-0,size=1G"}'
+
+    previous = None
+    for cycle in range(9):
+        now[0] = cycle * 35
+        previous = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: int(now[0]),
+                                    monotonic=lambda: now[0], previous=previous,
+                                    on_ready=lambda value: ready.append(json.loads(json.dumps(value))))
+        assert ready[-1]['smart'] == {'/dev/sda': {'health': 'PASSED'}}
+        assert len(ready[-1]['resources']) == 9
+    assert set(queries) == set(range(100, 109))
+    rows = {row['vmid']: row for row in previous['resources']}
+    assert all('guest_disks' in rows[i] for i in range(100, 109) if i != 101)
+    assert 'guest_disks' not in rows[101]
+    resources[:] = [row for row in resources if row['vmid'] != 100]
+    failures.update(range(101, 109))
+    now[0] = 1000
+    previous = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: int(now[0]),
+                                monotonic=lambda: now[0], previous=previous)
+    assert {row['vmid'] for row in previous['resources']} == set(range(101, 109))
+    assert all('guest_disks' not in row for row in previous['resources'])
+
+
+def test_cache_eight_guests_and_core_snapshot_written_before_queries():
+    now = [0.0]
+    seen = []
+    def runner(args, timeout):
+        endpoint = args[3]
+        if endpoint == '/cluster/resources':
+            return json.dumps([{'node': 'node', 'type': 'lxc', 'vmid': i, 'status': 'running',
+                                'disk': 0, 'maxdisk': 100} for i in range(100, 108)])
+        if endpoint.endswith('/disks/list'):
+            return '[]'
+        assert seen and seen[-1]['disks'] == []
+        now[0] += min(.5, timeout)
+        return '{"rootfs":"local:vm-100-disk-0,size=1G"}'
+    previous = None
+    for cycle in range(4):
+        now[0] = cycle * 35
+        previous = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: int(now[0]),
+                                    monotonic=lambda: now[0], previous=previous,
+                                    on_ready=lambda value: seen.append(json.loads(json.dumps(value))))
+    assert len(previous['resources']) == 8
+    assert all(row['guest_disks'][0]['used_bytes'] == 0 for row in previous['resources'])
+
+
+def test_slow_guest_gets_full_timeout_on_later_sample():
+    now = [0.0]
+    attempts = []
+    def runner(args, timeout):
+        endpoint = args[3]
+        if endpoint == '/cluster/resources':
+            return json.dumps([{'node': 'node', 'type': 'qemu', 'vmid': i} for i in range(100, 104)])
+        if endpoint.endswith('/disks/list'):
+            return '[]'
+        vmid = int(endpoint.split('/')[-2])
+        attempts.append(vmid)
+        duration = 1.9 if vmid == 103 else .8
+        assert timeout >= duration
+        now[0] += duration
+        return '{"scsi0":"local:disk,size=1G"}'
+    previous = None
+    for cycle in range(4):
+        now[0] = cycle * 35
+        previous = collect_snapshot(runner=runner, hostname=lambda: 'node', clock=lambda: int(now[0]),
+                                    monotonic=lambda: now[0], previous=previous)
+    assert set(attempts) == set(range(100, 104))
+    assert all('guest_disks' in row for row in previous['resources'])

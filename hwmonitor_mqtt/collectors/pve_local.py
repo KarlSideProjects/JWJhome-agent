@@ -10,7 +10,7 @@ import stat
 import subprocess
 import time
 
-from hwmonitor_mqtt.collectors.pve import guest_disks
+from hwmonitor_mqtt.collectors.pve import guest_disks, valid_guest_disks
 
 
 _PVESH = "/usr/bin/pvesh"
@@ -19,8 +19,10 @@ _TIMEOUT = 15
 _TOTAL_TIMEOUT = 30
 _MAX_TOTAL = 900000
 _MAX_DISKS = 64
-_MAX_GUEST_CONFIGS = 8
-_CONFIG_TIMEOUT = 0.25
+_MAX_GUEST_CONFIGS = 9
+_CONFIG_TIMEOUT = 2
+_CONFIG_BUDGET = 4
+_CONFIG_MAX_AGE = 600
 
 
 def _run(args, timeout):
@@ -65,7 +67,8 @@ def _run(args, timeout):
         process.stdout.close()
 
 
-def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.time, monotonic=time.monotonic):
+def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.time, monotonic=time.monotonic,
+                     previous=None, on_ready=None):
     node = hostname()
     if isinstance(node, str):
         node = node.split(".", 1)[0]
@@ -96,7 +99,7 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         resources = get("/cluster/resources", "--type", "vm")
         if not isinstance(resources, list) or any(not isinstance(row, dict) for row in resources):
             raise ValueError
-        snapshot["resources"] = [{key: value for key, value in row.items() if key != "guest_disks"}
+        snapshot["resources"] = [{key: value for key, value in row.items() if key not in {"guest_disks", "guest_disks_at"}}
                                  for row in resources if row.get("node") == node]
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
         snapshot["errors"]["resources"] = "collection_failed"
@@ -125,25 +128,57 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
             snapshot["smart"][path] = smart
         except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
             snapshot["errors"].setdefault("smart", {})[path] = "collection_failed"
-    # Config lookups run only after the existing inventory and SMART work.
     resources = snapshot["resources"] or []
-    eligible = [row for row in resources if row.get("node") == node
-                and row.get("type") in ("lxc", "qemu")
-                and type(row.get("vmid")) is int and 0 < row["vmid"] <= 999999999]
-    # A bounded rotating start gives later guests opportunities on subsequent samples.
-    if eligible:
-        start = int(clock()) % len(eligible)
-        eligible = (eligible[start:] + eligible[:start])[:_MAX_GUEST_CONFIGS]
+    eligible = sorted((row for row in resources if row.get("node") == node
+                       and row.get("type") in ("lxc", "qemu")
+                       and type(row.get("vmid")) is int and 0 < row["vmid"] <= 999999999),
+                      key=lambda row: (row["type"], row["vmid"]))
+    previous = previous if isinstance(previous, dict) and previous.get("node") == node else {}
+    old_rows = previous.get("resources")
+    old_rows = old_rows if isinstance(old_rows, list) else []
+    cached = {(row.get("type"), row.get("vmid")): row for row in old_rows if isinstance(row, dict)
+              and row.get("type") in ("lxc", "qemu") and type(row.get("vmid")) is int}
     for row in eligible:
+        old = cached.get((row["type"], row["vmid"]), {})
+        observed = old.get("guest_disks_at")
+        details = old.get("guest_disks")
+        if (type(observed) is int and 0 <= snapshot["observed_at"] - observed <= _CONFIG_MAX_AGE
+                and valid_guest_disks(row["type"], details)):
+            encoded = len(json.dumps(details).encode()) + 64
+            if total + encoded > _MAX_TOTAL:
+                continue
+            total += encoded
+            row["guest_disks"] = [dict(disk) for disk in details]
+            row["guest_disks_at"] = observed
+            # Usage is sampled with this resource record, not the cached config.
+            for disk in row["guest_disks"]:
+                if disk["slot"] == "rootfs":
+                    used, maximum = row.get("disk"), row.get("maxdisk")
+                    disk["used_bytes"] = used if (row.get("status") == "running" and type(used) is int
+                        and 0 <= used <= 2**63 - 1 and (used != 0 or type(maximum) is int and maximum > 0)) else None
+    cursor = previous.get("guest_disks_cursor", 0)
+    cursor = cursor if type(cursor) is int and cursor >= 0 else 0
+    snapshot["guest_disks_cursor"] = cursor % len(eligible) if eligible else 0
+    if on_ready is not None:
+        on_ready(snapshot)
+    config_deadline = min(deadline, monotonic() + _CONFIG_BUDGET)
+    for _ in range(min(_MAX_GUEST_CONFIGS, len(eligible))):
+        remaining = config_deadline - monotonic()
+        if remaining < _CONFIG_TIMEOUT:
+            break
+        row = eligible[snapshot["guest_disks_cursor"]]
+        snapshot["guest_disks_cursor"] = (snapshot["guest_disks_cursor"] + 1) % len(eligible)
         try:
             config = get(f"/nodes/{node}/{row['type']}/{row['vmid']}/config", "--current", "1",
-                         timeout=_CONFIG_TIMEOUT, account=False)
+                         timeout=min(_CONFIG_TIMEOUT, remaining), account=False)
             details = guest_disks(row['type'], config, row)
             if details is not None:
-                encoded = len(json.dumps(details).encode())
-                if total + encoded <= _MAX_TOTAL:
+                encoded = len(json.dumps(details).encode()) + 64
+                old_size = len(json.dumps(row['guest_disks']).encode()) + 64 if 'guest_disks' in row else 0
+                if total - old_size + encoded <= _MAX_TOTAL:
                     row['guest_disks'] = details
-                    total += encoded
+                    row['guest_disks_at'] = snapshot["observed_at"]
+                    total += encoded - old_size
         except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
             continue
     return snapshot

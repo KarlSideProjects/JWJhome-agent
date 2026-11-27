@@ -136,3 +136,26 @@ def test_root_group_cannot_be_used_as_reader_group(monkeypatch):
     monkeypatch.setattr(pve_snapshot.os, 'open', lambda *args, **kwargs: pytest.fail('must reject before opening'))
     with pytest.raises(OSError, match='reader group'):
         pve_snapshot._open_directory(0)
+
+
+def test_previous_snapshot_requires_trusted_regular_file(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    target = tmp_path / 'snapshot.json'
+    target.write_text('{"version":1,"node":"node"}')
+    target.chmod(0o640)
+    real_fstat = os.fstat
+    def trusted(fd):
+        info = real_fstat(fd)
+        return SimpleNamespace(st_uid=0, st_gid=123, st_mode=info.st_mode, st_size=info.st_size)
+    monkeypatch.setattr(pve_snapshot.os, 'fstat', trusted)
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        assert pve_snapshot._read_previous(fd, 123) == {'version': 1, 'node': 'node'}
+        assert pve_snapshot._read_previous(fd, 124) is None
+        target.chmod(0o666)
+        assert pve_snapshot._read_previous(fd, 123) is None
+        target.unlink()
+        target.symlink_to('other')
+        assert pve_snapshot._read_previous(fd, 123) is None
+    finally:
+        os.close(fd)

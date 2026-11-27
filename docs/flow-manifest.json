@@ -1023,12 +1023,12 @@
     {
       "path": "hwmonitor_mqtt/collectors/pve_local.py",
       "kind": "file",
-      "md5": "6d82a20da05bc940d765965850328906"
+      "md5": "9c8e4534a50b614d1c00105553124441"
     },
     {
       "path": "hwmonitor_mqtt/platforms/pve_snapshot.py",
       "kind": "file",
-      "md5": "e331b73f394bd9bf64641138b91e6388"
+      "md5": "db5560b4ab5f4600f6230672eef5d466"
     },
     {
       "path": "hwmonitor_mqtt/collectors/pve.py",
@@ -1038,7 +1038,7 @@
     {
       "path": "tests/test_pve_local.py",
       "kind": "file",
-      "md5": "dcea3ff005248ebca219c2c1aadfed9f"
+      "md5": "5d2e86f6eafc386bd2125d0c67d5f2da"
     },
     {
       "path": "tests/test_pve_snapshot.py",
@@ -1048,7 +1048,7 @@
     {
       "path": "tests/test_pve_snapshot_writer.py",
       "kind": "file",
-      "md5": "3ebba5058bf82475b9de64fdd9678df7"
+      "md5": "e51c01875aa3ffb9ffbf151773ce9656"
     },
     {
       "path": "tests/test_pve_local_install.py",
