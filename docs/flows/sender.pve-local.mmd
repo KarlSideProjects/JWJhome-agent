@@ -5,7 +5,7 @@ flowchart TD
     D["Validate root-owned reader-group directory and atomically write snapshot; terminate failed process group"]
     E["Sender selects independent local clients for guests and SMART"]
     F{"Snapshot file, identity and sample time trusted?"}
-    G["Read guest inventory and disk space; calculate rates from sample times; reuse repeated sample"]
+    G["Read guest inventory and disk space; calculate rates, reuse repeated sample, omit disk space if size exceeds limit"]
     H["Read disk inventory and SMART from the same snapshot; normalize and evaluate alerts"]
     I["Partial SMART failures expose errors, retain affected alerts and old time, and do not report healthy"]
     J["Stale or invalid snapshot: guest error and SMART unavailable; preserve last known data"]

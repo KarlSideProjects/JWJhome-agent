@@ -68,6 +68,8 @@ def _guest(row, config):
             raise PveError("invalid_inventory")
         if kind == "qemu" and disk_total == 0:
             disk_total = None
+        if kind == "lxc" and disk_used == 0 and disk_total == 0:
+            disk_used = disk_total = None
         if disk_used is not None or disk_total is not None:
             guest["disk_space"] = {"used_bytes": disk_used, "total_bytes": disk_total}
     return guest
@@ -159,6 +161,9 @@ class PveCollector:
             candidate = {"version": 1, "provider": "pve", "cluster_id": config.cluster_id,
                          "node": config.node, "observed_at": sample_time if sample_time is not None else int(self.wall_clock() if now is None else now),
                          "status": "ok", "guests": guests}
+            if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
+                for guest in guests:
+                    guest.pop("disk_space", None)
             if len(json.dumps(candidate, separators=(",", ":")).encode()) > MAX_PAYLOAD_BYTES:
                 raise PveError("capacity_error")
             self._last_good = candidate

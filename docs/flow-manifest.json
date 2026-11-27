@@ -633,7 +633,7 @@
     {
       "path": "tests/test_pve_sender.py",
       "kind": "file",
-      "md5": "56e782ce4c07798240f9c218a78c361c"
+      "md5": "325fe500d61d3c8188fb61fdd39ab05d"
     },
     {
       "path": "tests/test_pve_bootstrap_setup.py",
@@ -803,7 +803,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_async.py",
       "kind": "file",
-      "md5": "aa46a84eeae51b779092777f275212c0"
+      "md5": "090f60e8ba60a5110ea26921b4142abd"
     },
     {
       "path": "tests/test_esp_sender_profile.py",
@@ -1033,7 +1033,7 @@
     {
       "path": "hwmonitor_mqtt/collectors/pve.py",
       "kind": "file",
-      "md5": "a4d61d832144eef81d881a54731abb49"
+      "md5": "c08f21ec2813f4c54aaf434b2ef694e1"
     },
     {
       "path": "tests/test_pve_local.py",
@@ -2599,6 +2599,7 @@
         "tests/test_windows_sender_profile.py",
         "hwmonitor_mqtt/collectors/docker.py",
         "tests/test_docker_collector.py",
+        "tests/fixtures/virtualization-v1.json",
         "docs/flows/windows-docker-contract.md"
       ]
     },
@@ -3158,6 +3159,7 @@
       "requires_review": true,
       "policy_inputs": [
         "docs/flows/pve-guest-disk-space.md",
+        "tests/fixtures/virtualization-v1.json",
         "docs/deployment/installation.md",
         "docs/configuration/pve.env.example"
       ]
