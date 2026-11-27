@@ -3157,6 +3157,7 @@
       "depends_on": [],
       "requires_review": true,
       "policy_inputs": [
+        "docs/flows/pve-guest-disk-space.md",
         "docs/deployment/installation.md",
         "docs/configuration/pve.env.example"
       ]

@@ -17,6 +17,8 @@ This bounded inventory describes sender distribution, inspection, build and rele
 
 [Shared contracts](contracts.md) describes the boundaries. The [Windows Docker contract](windows-docker-contract.md) describes the bounded runtime payload, which is outside the existing lifecycle diagrams. The existing README and LICENSE own the published project license statement. The dependency manifest owns declared dependencies, not a released bill of materials.
 
+The [PVE guest disk space contract](pve-guest-disk-space.md) describes the guest field shared by the local snapshot and HTTPS API paths. HTTPS fallback internals remain outside the flow inventory.
+
 The distribution flow summarizes installation and rollback; sender runtime beyond the local PVE path and complete build dependencies and test coverage remain explicit inventory gaps. The build and release flows describe source behavior and do not establish that a fresh candidate was produced or approved. Inspection is a boundary check, not release approval or proof of complete content or third-party compliance. Expand and verify the inventory before delivery. The reusable CI flow-docs job runs explain and check against the exact selected-source parent or PR base; repository branch protection must separately require this job. No automated diagram generator is configured. The delivery boundary is a non-draft pull request; independent review and candidate validation remain pending.
 
 The PowerShell syntax test discovers all `*.ps1` files except `.venv`; the manifest registers the current tracked set. Newly added scripts require scope review and registration. Untracked scripts can also affect local test collection.
