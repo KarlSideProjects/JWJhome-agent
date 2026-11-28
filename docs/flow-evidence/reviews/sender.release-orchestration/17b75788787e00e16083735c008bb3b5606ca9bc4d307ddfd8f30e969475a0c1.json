@@ -1,0 +1,15 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "17b75788787e00e16083735c008bb3b5606ca9bc4d307ddfd8f30e969475a0c1",
+  "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 da011cdcf5b52a7febb964a6220fbcd65b39c950，候選是 worktree。重新執行 flow_checker.py explain，結果與提供的十項指紋逐字相符；git diff --check 通過，並另外閱讀尚未追蹤的新 Markdown 契約。",
+    "獨立在記憶體替換讀入內容，驗證修改 docs/flows/windows-source-mqtt-contract.md 只使 sender.source-lifecycle 指紋變動，修改 docs/flows/contracts.md 則影響全部十項。查核 docs/flow-manifest.json 的 policy_inputs、tests/test_flow_policy_scope.py:30–90 與 tools/flow-docs/flow_checker.py:319–356 的內容雜湊及相依閉包。",
+    "docs/flows/sender.release-orchestration.mmd:1–39 與 docs/flows/contracts.md:11、15：建置前憑證檢查、產物清單、發佈和唯讀查驗契約均保留；查核其 sender.build、sender.release-inspection 相依邊界。"
+  ],
+  "limitations": [
+    "審查範圍為本候選的直接變更與受影響邊界。未重新執行個別功能的完整部署或發行驗收。"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "111914149cbf261d19d737bc7d7b032d36d3ba5d8c9830a95460be98cd6b3d65",
+  "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 da011cdcf5b52a7febb964a6220fbcd65b39c950，候選是 worktree。重新執行 flow_checker.py explain，結果與提供的十項指紋逐字相符；git diff --check 通過，並另外閱讀尚未追蹤的新 Markdown 契約。",
+    "獨立在記憶體替換讀入內容，驗證修改 docs/flows/windows-source-mqtt-contract.md 只使 sender.source-lifecycle 指紋變動，修改 docs/flows/contracts.md 則影響全部十項。查核 docs/flow-manifest.json 的 policy_inputs、tests/test_flow_policy_scope.py:30–90 與 tools/flow-docs/flow_checker.py:319–356 的內容雜湊及相依閉包。",
+    "docs/flows/sender.source-lifecycle.mmd:14–25、35–42、54–59，docs/flows/windows-source-mqtt-contract.md:1–5，bootstrap-source.ps1:51–104、253–340，scripts/windows/activate_source.ps1:42–61、97–138：只顯示密碼是否已設定，明確同意才會覆寫，替換在先前排程停止後發生，回復流程先還原設定再重啟原先執行的排程。共用契約保留來源下載、封存驗證與 Linux/PVE 界線，並查核 sender.distribution 和 sender.pve-local 相依契約。",
+    "tests/test_windows_source_bootstrap.py:230–284、tests/_pwsh.py:8–26、uv.lock:532–537、hwmonitor_mqtt/agents/agent_sender_windows.py:29、48–52：新增案例呼叫實際的 PowerShell 序列化及替換函式，寫入無 BOM UTF-8 後由鎖定 python-dotenv 讀回，斷言全部綁定。CLIENT 的插值、兩種尾端反斜線位置、後續引用值與最後一筆綁定都有斷言。候選焦點測試的執行結果為 59 通過、1 略過。",
+    "獨立使用本機 PowerShell 7.6.7 執行候選的六組同一 fixture，將 UTF-8 位元組以記憶體串流交給 python-dotenv 1.1.1，六組皆通過；僅在記憶體移除序列化尾端反斜線保護後，使用者名稱與密碼的兩種尾端反斜線案例都失敗。檔案寫入版由候選焦點測試覆蓋。",
+    ".github/workflows/ci.yml:132–170 的 Windows 工作使用鎖定依賴，PowerShell 5.1 和 7 均收錄 test_windows_source_bootstrap.py。"
+  ],
+  "limitations": [
+    "獨立重跑環境為 Linux PowerShell 7.6.7；Windows 實機關閉，PowerShell 5.1、實際排程與 Windows ACL 由 Windows CI 或實機驗收。新增測試的邊界是序列化及解析；候選未改動既有啟動或插值拒絕行為。"
+  ]
+}
