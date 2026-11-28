@@ -32,6 +32,7 @@ INSTALLER_FEATURES = {
         'sender.build', 'sender.source-lifecycle', 'sender.compiled-lifecycle',
         'sender.release-orchestration',
     }),
+    ('docs/flows/windows-source-mqtt-contract.md', {'sender.source-lifecycle'}),
     ('scripts/watch_checks.py', {'development.delivery'}),
     ('tests/test_watch_checks.py', {'development.delivery'}),
     ('scripts/github-required-checks.json', {'development.delivery'}),

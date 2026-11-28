@@ -943,7 +943,7 @@
     {
       "path": "tests/test_windows_source_bootstrap.py",
       "kind": "file",
-      "md5": "97f9e3a9608eb59fc1948f740089ad7a"
+      "md5": "808f7b427efe28d4abd2cf6e03a1c2b9"
     },
     {
       "path": "tests/test_windows_source_trust.py",
@@ -2937,6 +2937,7 @@
         "hwmonitor_mqtt/collectors/docker.py",
         "tests/test_docker_collector.py",
         "docs/flows/windows-docker-contract.md",
+        "docs/flows/windows-source-mqtt-contract.md",
         "hwmonitor_mqtt/agents/agent_sender_windows.py",
         "tests/test_windows_sender_profile.py"
       ]
@@ -3811,6 +3812,76 @@
       "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/90a5e749aa29916b6099ee43cd202180c7954df6767f9675e33c99875675e6aa.json"
+    },
+    {
+      "feature": "development.delivery",
+      "fingerprint": "b0c6229f970b43bd5e32072e3bd976ac04ad08972783597d218da1252e718965",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/development.delivery/b0c6229f970b43bd5e32072e3bd976ac04ad08972783597d218da1252e718965.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "1ae8a202cf7171f4693a467d91300bd92647373a8e722046f8f3c94cf0953f60",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/1ae8a202cf7171f4693a467d91300bd92647373a8e722046f8f3c94cf0953f60.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "4a198e0aca76dfae0cfdb079acc7b61cfb66541c6bd80ecd9d7fe4ac71ef10c3",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/4a198e0aca76dfae0cfdb079acc7b61cfb66541c6bd80ecd9d7fe4ac71ef10c3.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "1b249fcd84dc61f2afb46fc8a1230773bd2da9212059c31b88900bff8ad50db3",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/1b249fcd84dc61f2afb46fc8a1230773bd2da9212059c31b88900bff8ad50db3.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "d82bf338eb5dd635f5dc90a5a9adc14f335936d994dbf32ab6c1d10b4ed7cad1",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/d82bf338eb5dd635f5dc90a5a9adc14f335936d994dbf32ab6c1d10b4ed7cad1.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "3d8027873c5b940053438cee61f30f50d2b53726c79a114ca95cad2432d04498",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/3d8027873c5b940053438cee61f30f50d2b53726c79a114ca95cad2432d04498.json"
+    },
+    {
+      "feature": "sender.release-inspection",
+      "fingerprint": "82d91c1196a21509c98f4db40eeb01a4cfb74eb1da43ffbc3e42174413799317",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-inspection/82d91c1196a21509c98f4db40eeb01a4cfb74eb1da43ffbc3e42174413799317.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "17b75788787e00e16083735c008bb3b5606ca9bc4d307ddfd8f30e969475a0c1",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/17b75788787e00e16083735c008bb3b5606ca9bc4d307ddfd8f30e969475a0c1.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "ab83c849e81f66969d3caed7c28137965541c2965ce98c3a960836195a0e32d1",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/ab83c849e81f66969d3caed7c28137965541c2965ce98c3a960836195a0e32d1.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "111914149cbf261d19d737bc7d7b032d36d3ba5d8c9830a95460be98cd6b3d65",
+      "reviewer": "Codex /root/sender_review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/111914149cbf261d19d737bc7d7b032d36d3ba5d8c9830a95460be98cd6b3d65.json"
     }
   ],
   "policy_inputs": [

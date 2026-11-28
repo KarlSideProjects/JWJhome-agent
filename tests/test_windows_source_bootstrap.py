@@ -256,6 +256,33 @@ $settings = [ordered]@{BROKER_HOST="BROKER_HOST='new'"; BROKER_PORT="BROKER_PORT
     assert parsed['TAIL'] == 'keep'
 
 
+@pytest.mark.parametrize(('user', 'password'), [
+    ('line one\\nline two', 'first\nsecond\nthird'),
+    ("single' and \"double\"", "\\\'quoted\\\""),
+    ('使用者 café', '密碼🔑'),
+    ('  user # team  ', '  pass # literal  '),
+    ('ends with slash\\', 'next quoted binding'),
+    ('next quoted binding', 'ends with slash\\'),
+])
+def test_dotenv_credentials_round_trip_through_bootstrap(tmp_path, user, password):
+    destination = tmp_path / '.env'
+    functions = BOOTSTRAP.read_text().split('# Begin dotenv settings', 1)[1].split('# End dotenv settings', 1)[0]
+    shell = functions + r'''
+$settings = [ordered]@{
+    BROKER_HOST = "BROKER_HOST=old"
+    MQTT_USER = "MQTT_USER=$(Quote-EnvValue $env:TEST_USER)"
+    MQTT_PASS = "MQTT_PASS=$(Quote-EnvValue $env:TEST_PASS)"
+}
+$text = "BROKER_HOST=old`nCLIENT=`${BROKER_HOST}`nMQTT_USER=old`nMQTT_PASS=old`nTAIL='keep'`n"
+[IO.File]::WriteAllText($env:OUTPUT, (Update-EnvBindings $text (Get-EnvBindings $text) $settings), [Text.UTF8Encoding]::new($false))
+'''
+    result = run_pwsh(shell, env={'OUTPUT': str(destination), 'TEST_USER': user, 'TEST_PASS': password})
+    assert result.returncode == 0, result.stderr
+    parsed = dotenv_values(destination, encoding='utf-8')
+    assert parsed == {'BROKER_HOST': 'old', 'CLIENT': 'old', 'MQTT_USER': user,
+                      'MQTT_PASS': password, 'TAIL': 'keep'}
+
+
 @pytest.mark.parametrize(('answer', 'expected', 'password', 'presence'), [
     ('', 'False', '${:-}', 'not set'),
     ('n', 'False', 'private-secret', 'set'),
