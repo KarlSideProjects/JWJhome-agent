@@ -1,0 +1,17 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "5e38d3f21784860f5c797018f17cacc3bc400430f9a03c6f1f6cc21c4be14869",
+  "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以正式基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 複核。工作樹 HEAD 為 4db462e85ba7bf6469344d4f71c8b28e1b6e2975，受審的 Git 差異 SHA-256 為 b633fb5fbfef4a537d9437245df46305471eadc6c9eab91f433ec3996a87b228，測試前後一致。git diff --check 通過，flow_checker.py explain 列出的四個指紋皆與審查封包一致。",
+    "獨立重跑 PVE 本機蒐集、sender、快照讀取及寫入四份測試，共 114 項通過。首輪的 232 項重點測試及 910 通過／18 略過完整測試屬前一個候選。",
+    "比對首輪與複核封包，SMART 直接輸入無變動。唯一行為修正落在本機 guest config 容量解析，不修改 core writer、SMART 欄位與錯誤路徑。已重跑本機蒐集與快照測試。",
+    "核對 SMART 直接輸入無差異。已變的 dependency 提早原子落盤核心快照，核心與後續寫入保有同一時間戳、磁碟列表、SMART 資料及錯誤。SMART 與 guest 使用各自的 PveSnapshotClient。",
+    "重跑 SMART 部分失敗、既有警報及本機快照讀取測試。MQTT 容量不足優先取掉 guest 可選欄位，原有 SMART raw_attributes 退讓仍保留。"
+  ],
+  "limitations": [
+    "未在 PVE 實機部署或量測 pvesh 查詢時間，也未執行 GitHub Actions、實機 systemd 或來源安裝 VM 驗收。"
+  ]
+}

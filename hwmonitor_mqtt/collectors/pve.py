@@ -30,7 +30,7 @@ def _number(value, *, integer=False):
 _SLOT = {"lxc": re.compile(r"(?:rootfs|mp[0-9]+)\Z"),
          "qemu": re.compile(r"(?:scsi|sata|virtio|ide)[0-9]+\Z")}
 _CLOUDINIT = re.compile(r"[:/](?:vm-[0-9]+-)?cloudinit(?:\.(?:raw|qcow|qcow2|qed|vmdk|cloop))?$")
-_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)([KMGTPE]?)", re.IGNORECASE)
+_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)(?:([KMGTPE])(?:iB)?)?", re.IGNORECASE)
 
 
 def _size(value):
@@ -38,8 +38,10 @@ def _size(value):
     if not match:
         return None
     try:
-        size = Decimal(match[1]) * 1024 ** (" KMGTPE".index(match[2].upper()) if match[2] else 0)
-        return int(size) if size == int(size) and size <= 2**63 - 1 else None
+        numerator, denominator = Decimal(match[1]).as_integer_ratio()
+        power = " KMGTPE".index((match[2] or " ").upper())
+        size = numerator * 1024**power // denominator
+        return size if size <= 2**63 - 1 else None
     except (InvalidOperation, ValueError, OverflowError):
         return None
 

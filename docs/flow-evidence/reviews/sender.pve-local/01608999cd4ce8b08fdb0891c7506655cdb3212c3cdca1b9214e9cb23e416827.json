@@ -1,0 +1,19 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "01608999cd4ce8b08fdb0891c7506655cdb3212c3cdca1b9214e9cb23e416827",
+  "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以正式基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 複核。工作樹 HEAD 為 4db462e85ba7bf6469344d4f71c8b28e1b6e2975，受審的 Git 差異 SHA-256 為 b633fb5fbfef4a537d9437245df46305471eadc6c9eab91f433ec3996a87b228，測試前後一致。git diff --check 通過，flow_checker.py explain 列出的四個指紋皆與審查封包一致。",
+    "獨立重跑 PVE 本機蒐集、sender、快照讀取及寫入四份測試，共 114 項通過。首輪的 232 項重點測試及 910 通過／18 略過完整測試屬前一個候選。",
+    "前次 P2 已修正。Proxmox JSONSchema 的 disk-size 接受 K/M/G/T 及 iB 長寫，轉成 bytes 後截為整數。工作樹中 1GiB、2.1G 分別得到 1073741824 與 2254857830；不合法的 1GB 仍為未知。官方參考 https://github.com/proxmox/pve-common/blob/master/src/PVE/JSONSchema.pm#L961-L976。",
+    "另外跑了 LXC 與 QEMU 各 21 組的實際 guest_disks 轉換。舊的小寫短後綴及 P/E、無後綴、已知零、signed int64 上限和超限、1,024 位數的分數、8,000 位整數皆符合預期，單條設定超過上限時省略明細。",
+    "將 Decimal 工作精度降為 1，再用 fractions.Fraction 的精確結果獨立比對 147 組倍率與小數。容量沒有因 Decimal 預設精度先捨入，之後只做一次截整數。",
+    "核對本機 writer 先原子落盤資源與 SMART，接著在總時限內選取同節點 LXC／QEMU，限制查詢時間及次數。輪替游標來源是有權限及大小檢查的上一份快照，只有本輪成功查得的標準化欄位能寫入。",
+    "核對同時間戳重讀只更新磁碟明細、I/O 基準不重算，換樣本、失敗或超過 600 秒會移除明細，MQTT 容量不足按 disks、disk_space 順序退讓。重跑既有測試覆蓋替換 VMID、查詢逾時、兩次寫入、用量零值及容量退讓。"
+  ],
+  "limitations": [
+    "未在 PVE 實機部署或量測 pvesh 查詢時間，也未執行 GitHub Actions、實機 systemd 或來源安裝 VM 驗收。"
+  ]
+}

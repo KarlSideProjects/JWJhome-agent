@@ -201,6 +201,16 @@ def test_current_config_disks_only():
     assert guest_disks('qemu', {}, {}) == []
 
 
+def test_current_config_supports_binary_suffix_and_fractional_bytes():
+    disks = guest_disks('lxc', {
+        'rootfs': 'local:root,size=1GiB',
+        'mp0': 'local:data,mp=/data,size=2.1G',
+        'mp1': 'local:unknown,mp=/unknown,size=1GB',
+        'mp2': 'local:large,mp=/large,size=8EiB',
+    }, {})
+    assert [disk['total_bytes'] for disk in disks] == [1073741824, 2254857830, None, None]
+
+
 def test_snapshot_prioritizes_smart_and_limits_config_queries():
     calls = []
     def runner(args, timeout):
