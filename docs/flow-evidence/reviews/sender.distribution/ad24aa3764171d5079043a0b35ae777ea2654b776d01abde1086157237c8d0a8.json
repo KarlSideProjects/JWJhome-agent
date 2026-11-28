@@ -1,0 +1,14 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "ad24aa3764171d5079043a0b35ae777ea2654b776d01abde1086157237c8d0a8",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.distribution.mmd 對照 install 路徑、校驗與退役編譯公開入口。installation.md 改動與 contracts.md 第 7、11 行將 MQTT 選擇限制在 Windows 來源安裝，編譯版保留既有 .env 的分支仍一致。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

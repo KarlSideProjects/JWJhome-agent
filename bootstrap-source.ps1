@@ -48,6 +48,60 @@ function Get-VerifiedSource([string]$WorkDirectory, [string]$PinnedCommit = '') 
     return [pscustomobject]@{ Commit = $commit; Path = $staged }
 }
 # End source download
+# Begin dotenv settings
+function Quote-EnvValue([string]$Value) {
+    $escaped = $Value.Replace('\', '\\').Replace("'", "\'")
+    # python-dotenv expands the empty-name default to empty, keeping a trailing backslash away from the closing quote.
+    if ($Value.EndsWith('\')) { $escaped += '${:-}' }
+    return "'$escaped'"
+}
+
+function Get-EnvBindings([string]$Text) {
+    $pattern = @'
+(?x) (?<![^\r\n]) [^\S\r\n]* (?:export[^\S\r\n]+)?
+(?<key>'[^']+'|[^'=\#\s][^=\#\s]*) [^\S\r\n]*
+(?:=[^\S\r\n]*(?<value>(?>'(?:\\'|[^'])*'|"(?:\\"|[^"])*"|(?!['"])[^\r\n]*)))?
+[^\S\r\n]* (?:\#[^\r\n]*)? (?<eol>\r\n|\n|\r|\z)
+'@
+    $bindings = [Collections.Generic.List[object]]::new()
+    foreach ($match in [regex]::Matches($Text, $pattern)) {
+        $key = $match.Groups['key'].Value
+        if ($key.StartsWith("'")) { $key = $key.Substring(1, $key.Length - 2) }
+        if ($key -cnotin @('BROKER_HOST', 'BROKER_PORT', 'MQTT_USER', 'MQTT_PASS')) { continue }
+        $value = $match.Groups['value'].Value
+        if ($value.StartsWith("'") -and $value.EndsWith("'") -and $value.Length -ge 2) {
+            $value = [regex]::Replace($value.Substring(1, $value.Length - 2), '\\([\\''])', { param($m) $m.Groups[1].Value })
+        } elseif ($value.StartsWith('"') -and $value.EndsWith('"') -and $value.Length -ge 2) {
+            $value = [regex]::Replace($value.Substring(1, $value.Length - 2), '\\([\\"''abfnrtv])', {
+                param($m) switch ($m.Groups[1].Value) { 'n' { "`n" } 'r' { "`r" } 't' { "`t" } 'a' { "`a" } 'b' { "`b" } 'f' { "`f" } 'v' { "`v" } default { $m.Groups[1].Value } }
+            })
+        } else { $value = [regex]::Replace($value, '\s+#.*$', '').TrimEnd() }
+        $bindings.Add([pscustomobject]@{ Key = $key; Value = $value.Replace('${:-}', ''); HasValue = $match.Groups['value'].Success
+            Index = $match.Index; Length = $match.Length; EndOfLine = $match.Groups['eol'].Value })
+    }
+    return ,$bindings
+}
+function Update-EnvBindings([string]$Text, $Bindings, [Collections.IDictionary]$Replacement) {
+    $builder = [Text.StringBuilder]::new()
+    $updated = @{}
+    $offset = 0
+    foreach ($binding in $Bindings) {
+        [void]$builder.Append($Text, $offset, ($binding.Index - $offset))
+        if ($binding.HasValue -and -not $updated.ContainsKey($binding.Key)) {
+            [void]$builder.Append($Replacement[$binding.Key]).Append($binding.EndOfLine)
+            $updated[$binding.Key] = $true
+        }
+        $offset = $binding.Index + $binding.Length
+    }
+    [void]$builder.Append($Text, $offset, ($Text.Length - $offset))
+    foreach ($key in $Replacement.Keys) {
+        if ($updated.ContainsKey($key)) { continue }
+        if ($builder.Length -gt 0 -and $builder[$builder.Length - 1] -notin @("`n", "`r")) { [void]$builder.Append("`n") }
+        [void]$builder.Append($Replacement[$key]).Append("`n")
+    }
+    return $builder.ToString()
+}
+# End dotenv settings
 # Begin 64-bit handoff
 function Invoke-Native64BitBootstrap {
     param(
@@ -197,7 +251,34 @@ try {
     }
 
     $envFile = Join-Path $root '.env'
-    if (-not (Test-Path $envFile)) {
+    $existingEnv = Test-Path -LiteralPath $envFile
+    $envText = ''
+    $bindings = @()
+    $overwrite = $false
+    if ($existingEnv) {
+        $envText = [IO.File]::ReadAllText($envFile, [Text.UTF8Encoding]::new($false, $true))
+        $bindings = Get-EnvBindings $envText
+        $saved = @{}
+        foreach ($binding in $bindings) { $saved[$binding.Key] = $binding.Value }
+        foreach ($entry in @(@('BROKER_HOST', 'MQTT broker host'), @('BROKER_PORT', 'MQTT broker port'), @('MQTT_USER', 'MQTT username'))) {
+            $shown = if ($saved[$entry[0]]) { $saved[$entry[0]] -replace '[\p{Cc}\p{Cf}]', ' ' } else { '(not set)' }
+            Write-Output "$($entry[1]): $shown"
+        }
+        $presence = if ($saved['MQTT_PASS']) { 'set' } else { 'not set' }
+        Write-Output "MQTT password: $presence"
+        try { $answer = Read-Host 'Overwrite MQTT settings? [y/N]' } catch {
+            if ($_.FullyQualifiedErrorId -ne 'InvalidOperation,Microsoft.PowerShell.Commands.ReadHostCommand') { throw }
+            $answer = ''
+        }
+        $overwrite = "$answer".Trim() -in @('y', 'yes')
+    }
+    if (-not $existingEnv -or $overwrite) {
+        if ($overwrite) {
+            $activationParameters = [scriptblock]::Create([IO.File]::ReadAllText($activator)).Ast.ParamBlock.Parameters
+            if ('StagedEnv' -notin $activationParameters.Name.VariablePath.UserPath) {
+                throw 'The selected source commit does not support overwriting MQTT settings.'
+            }
+        }
         $hostName = Read-Host 'MQTT broker host'
         if ($hostName -notmatch '^[A-Za-z0-9.-]+$') { throw 'Use a DNS name or IPv4 address for MQTT broker host.' }
         $port = Read-Host 'MQTT broker port [1883]'
@@ -213,14 +294,14 @@ try {
             throw 'MQTT username and password cannot contain ${...} because the existing dotenv reader expands that syntax.'
         }
 
-        function Quote-EnvValue([string]$value) { return "'" + $value.Replace('\', '\\').Replace("'", "\'") + "'" }
-        $content = @(
-            "BROKER_HOST=$(Quote-EnvValue $hostName)",
-            "BROKER_PORT=$(Quote-EnvValue $port)",
-            "MQTT_USER=$(Quote-EnvValue $user)",
-            "MQTT_PASS=$(Quote-EnvValue $password)"
-        ) -join "`n"
-        $envTemp = Join-Path $root ('.env-' + [guid]::NewGuid().ToString('N'))
+        $settings = [ordered]@{
+            BROKER_HOST = "BROKER_HOST=$(Quote-EnvValue $hostName)"
+            BROKER_PORT = "BROKER_PORT=$(Quote-EnvValue $port)"
+            MQTT_USER = "MQTT_USER=$(Quote-EnvValue $user)"
+            MQTT_PASS = "MQTT_PASS=$(Quote-EnvValue $password)"
+        }
+        $content = Update-EnvBindings $envText $bindings $settings
+        $envTemp = Join-Path $temp ('.env-' + [guid]::NewGuid().ToString('N'))
         try {
             New-Item -ItemType File -Path $envTemp | Out-Null
             $acl = [Security.AccessControl.FileSecurity]::new()
@@ -230,16 +311,19 @@ try {
                 $acl.AddAccessRule($rule)
             }
             Set-Acl -Path $envTemp -AclObject $acl
-            [IO.File]::WriteAllText($envTemp, $content + "`n", [Text.UTF8Encoding]::new($false))
-            [IO.File]::Move($envTemp, $envFile)
-        } finally { Remove-Item -LiteralPath $envTemp -Force -ErrorAction SilentlyContinue }
+            [IO.File]::WriteAllText($envTemp, $content, [Text.UTF8Encoding]::new($false))
+            if ($overwrite) { $stagedEnv = $envTemp; $envTemp = $null }
+            else { [IO.File]::Move($envTemp, $envFile) }
+        } finally { if ($envTemp) { Remove-Item -LiteralPath $envTemp -Force -ErrorAction SilentlyContinue } }
         Remove-Variable password, securePassword
     }
 
     $previousErrorPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $activator -ProjectRoot $root -StagedSource $staged -Source $verified.Commit
+        $activationArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $activator, '-ProjectRoot', $root, '-StagedSource', $staged, '-Source', $verified.Commit)
+        if ($overwrite) { $activationArgs += @('-StagedEnv', $stagedEnv) }
+        & (Get-Process -Id $PID).Path @activationArgs
         $activatorExit = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousErrorPreference

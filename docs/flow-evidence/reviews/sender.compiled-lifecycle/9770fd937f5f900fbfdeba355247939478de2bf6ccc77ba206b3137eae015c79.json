@@ -1,0 +1,14 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "9770fd937f5f900fbfdeba355247939478de2bf6ccc77ba206b3137eae015c79",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.compiled-lifecycle.mmd 對照 contracts.md 第 3–11 行及已複核 sender.distribution、sender.build 依賴。明確覆寫在來源安裝段，編譯版 Windows 與 Linux/PVE 的既有設定保存和 rollback 流程語意一致。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

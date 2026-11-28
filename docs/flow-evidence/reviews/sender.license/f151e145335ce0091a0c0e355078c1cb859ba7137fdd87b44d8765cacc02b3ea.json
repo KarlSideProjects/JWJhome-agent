@@ -1,0 +1,14 @@
+{
+  "feature": "sender.license",
+  "fingerprint": "f151e145335ce0091a0c0e355078c1cb859ba7137fdd87b44d8765cacc02b3ea",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.license.mmd 的來源 GPL、公開聲明、第三方授權與該次封裝材料檢核對照 contracts.md 第 9 行。Windows 來源部署新增操作不改授權範圍或未來包的舉證責任。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

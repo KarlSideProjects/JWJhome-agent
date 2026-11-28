@@ -5,6 +5,7 @@ import subprocess
 import zipfile
 
 import pytest
+from dotenv import dotenv_values
 
 from _pwsh import pwsh_executable, run_pwsh
 
@@ -224,3 +225,72 @@ try {{
         assert result.returncode == 0, result.stderr
     else:
         assert result.returncode == 2, result.stderr
+
+
+def test_dotenv_replacement_preserves_unrelated_multiline_and_removes_duplicates(tmp_path):
+    unrelated = "# retained\r\nOTHER='first\\\\'\nBROKER_HOST=inside\nlast'\r\n"
+    original = (unrelated + " export BROKER_HOST = 'old' # note\r\n"
+                "CLIENT=${BROKER_HOST}\r\nBROKER_HOST=second\r\n"
+                "MQTT_USER=alice#team\r\nMQTT_PASS='secret'\r\nTAIL='keep'\r\n")
+    source = tmp_path / 'input'
+    destination = tmp_path / 'output'
+    source.write_bytes(original.encode())
+    functions = BOOTSTRAP.read_text().split('# Begin dotenv settings', 1)[1].split('# End dotenv settings', 1)[0]
+    shell = functions + r'''
+$text = [IO.File]::ReadAllText($env:INPUT)
+$bindings = Get-EnvBindings $text
+if ($bindings.Count -ne 4) { throw "Unexpected binding count: $($bindings.Count)" }
+if ($bindings[1].Value -ne 'second' -or $bindings[2].Value -ne 'alice#team' -or $bindings[3].Value -ne 'secret') { throw 'Wrong binding values' }
+$settings = [ordered]@{BROKER_HOST="BROKER_HOST='new'"; BROKER_PORT="BROKER_PORT='42'"; MQTT_USER="MQTT_USER='bob'"
+    MQTT_PASS="MQTT_PASS=$(Quote-EnvValue ' pass # literal\')"}
+[IO.File]::WriteAllText($env:OUTPUT, (Update-EnvBindings $text $bindings $settings))
+'''
+    result = run_pwsh(shell, env={'INPUT': str(source), 'OUTPUT': str(destination)})
+    assert result.returncode == 0, result.stderr
+    assert destination.read_bytes() == (unrelated + "BROKER_HOST='new'\r\nCLIENT=${BROKER_HOST}\r\n"
+                                        "MQTT_USER='bob'\r\nMQTT_PASS=' pass # literal\\\\${:-}'\r\nTAIL='keep'\r\nBROKER_PORT='42'\n").encode()
+    parsed = dotenv_values(destination)
+    assert parsed['OTHER'] == dotenv_values(source)['OTHER']
+    assert parsed['CLIENT'] == 'new'
+    assert parsed['MQTT_PASS'] == ' pass # literal\\'
+    assert parsed['TAIL'] == 'keep'
+
+
+@pytest.mark.parametrize(('answer', 'expected', 'password', 'presence'), [
+    ('', 'False', '${:-}', 'not set'),
+    ('n', 'False', 'private-secret', 'set'),
+    ('yes', 'True', 'private-secret', 'set'),
+    (' y ', 'True', 'private-secret', 'set'),
+])
+def test_existing_settings_display_and_confirmation(tmp_path, answer, expected, password, presence):
+    env_file = tmp_path / '.env'
+    env_file.write_bytes(f"BROKER_HOST=broker.local\rBROKER_PORT=1883\rMQTT_USER=\"al\\'ice\"\rMQTT_PASS='{password}'\r".encode())
+    text = BOOTSTRAP.read_text()
+    functions = text.split('# Begin dotenv settings', 1)[1].split('# End dotenv settings', 1)[0]
+    confirmation = text.split('    $existingEnv = Test-Path -LiteralPath $envFile', 1)[1].split('    if (-not $existingEnv -or $overwrite) {', 1)[0]
+    shell = functions + r'''
+function Read-Host { param($Prompt) return $env:ANSWER }
+$envFile = $env:ENV_FILE
+$existingEnv = Test-Path -LiteralPath $envFile
+''' + confirmation + r'''
+Write-Output "OVERWRITE=$overwrite"
+'''
+    result = run_pwsh(shell, env={'ENV_FILE': str(env_file), 'ANSWER': answer})
+    assert result.returncode == 0, result.stderr
+    assert 'broker.local' in result.stdout and '1883' in result.stdout and "al'ice" in result.stdout
+    assert f'MQTT password: {presence}' in result.stdout
+    assert password not in result.stdout + result.stderr
+    assert f'OVERWRITE={expected}' in result.stdout
+
+
+def test_noninteractive_existing_settings_default_to_keep(tmp_path):
+    env_file = tmp_path / '.env'
+    env_file.write_text('BROKER_HOST=broker.local\nMQTT_PASS=private-secret\n')
+    text = BOOTSTRAP.read_text()
+    functions = text.split('# Begin dotenv settings', 1)[1].split('# End dotenv settings', 1)[0]
+    confirmation = text.split('    $existingEnv = Test-Path -LiteralPath $envFile', 1)[1].split('    if (-not $existingEnv -or $overwrite) {', 1)[0]
+    shell = functions + "\n$envFile = $env:ENV_FILE\n$existingEnv = Test-Path -LiteralPath $envFile\n" + confirmation + '\nWrite-Output "OVERWRITE=$overwrite"'
+    result = run_pwsh(shell, env={'ENV_FILE': str(env_file)})
+    assert result.returncode == 0, result.stderr
+    assert 'OVERWRITE=False' in result.stdout
+    assert 'private-secret' not in result.stdout + result.stderr
