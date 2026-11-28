@@ -633,7 +633,7 @@
     {
       "path": "tests/test_pve_sender.py",
       "kind": "file",
-      "md5": "55e0b217ff9c546fbd7e28e5156f86cc"
+      "md5": "325fe500d61d3c8188fb61fdd39ab05d"
     },
     {
       "path": "tests/test_pve_bootstrap_setup.py",
@@ -803,7 +803,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_async.py",
       "kind": "file",
-      "md5": "aa46a84eeae51b779092777f275212c0"
+      "md5": "b0674f979c89eb3f96952207dcc3cf8c"
     },
     {
       "path": "tests/test_esp_sender_profile.py",
@@ -1023,32 +1023,32 @@
     {
       "path": "hwmonitor_mqtt/collectors/pve_local.py",
       "kind": "file",
-      "md5": "93f1f397f98ed877e6721ff1b0ff75cc"
+      "md5": "c5cafed7aebcc806625e13b012891b71"
     },
     {
       "path": "hwmonitor_mqtt/platforms/pve_snapshot.py",
       "kind": "file",
-      "md5": "e331b73f394bd9bf64641138b91e6388"
+      "md5": "0b02233264ce95a8d7291b4c96c72222"
     },
     {
       "path": "hwmonitor_mqtt/collectors/pve.py",
       "kind": "file",
-      "md5": "6444f78d9db9c77c89e150ff7bf8e348"
+      "md5": "fedf7c8cd79db76d2ba7bdfc45f884de"
     },
     {
       "path": "tests/test_pve_local.py",
       "kind": "file",
-      "md5": "75ac6ec72508aaff84dd660ec21d467c"
+      "md5": "ef16ab1674a732aa79516a38c375b623"
     },
     {
       "path": "tests/test_pve_snapshot.py",
       "kind": "file",
-      "md5": "24ce41ba55cae1f25e81ef5fe3d3cf5e"
+      "md5": "f3d2325d9874f02507ae9fca68639474"
     },
     {
       "path": "tests/test_pve_snapshot_writer.py",
       "kind": "file",
-      "md5": "3ebba5058bf82475b9de64fdd9678df7"
+      "md5": "84eafee96d42a16c91ecc84929d6adcb"
     },
     {
       "path": "tests/test_pve_local_install.py",
@@ -2599,6 +2599,7 @@
         "tests/test_windows_sender_profile.py",
         "hwmonitor_mqtt/collectors/docker.py",
         "tests/test_docker_collector.py",
+        "tests/fixtures/virtualization-v1.json",
         "docs/flows/windows-docker-contract.md"
       ]
     },
@@ -3157,6 +3158,8 @@
       "depends_on": [],
       "requires_review": true,
       "policy_inputs": [
+        "docs/flows/pve-guest-disk-space.md",
+        "tests/fixtures/virtualization-v1.json",
         "docs/deployment/installation.md",
         "docs/configuration/pve.env.example"
       ]
@@ -3733,6 +3736,90 @@
       "reviewer": "independent Orca reviewer orca_session_id:5586d958-f9c4-4e36-a14c-b71d26ff0c3b",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e6c0b4afd1b0b35cbb29933be8fb3082d5f6e53e9c730e827c7a055e2981b937.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "74ab50c03859829900da7f1a7e254715624fd4b38da0ad9da6f4c97df0fd0ed0",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/74ab50c03859829900da7f1a7e254715624fd4b38da0ad9da6f4c97df0fd0ed0.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "2b88f1edf6bc6430e34ffccdf2968ab573c709c81e346276c5cf3231dced0553",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/2b88f1edf6bc6430e34ffccdf2968ab573c709c81e346276c5cf3231dced0553.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "84ef067a3dccd245309362580821d392b4ae0d4de8a7c4ce768677c0b5b6e0db",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/84ef067a3dccd245309362580821d392b4ae0d4de8a7c4ce768677c0b5b6e0db.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "bde45324a079292df0c2dbbcac440ac743d04939681526321c124754f67dbb7c",
+      "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/bde45324a079292df0c2dbbcac440ac743d04939681526321c124754f67dbb7c.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "87606e4fdaf7a9cb48f9ffdfc0f1a81df3edb3d71a5f591967e78db5a4d5ea8c",
+      "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/87606e4fdaf7a9cb48f9ffdfc0f1a81df3edb3d71a5f591967e78db5a4d5ea8c.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "d481c0fe003e4bc34b6d1e3e3f81046f132112dda899573cca7d17e32ce6e768",
+      "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/d481c0fe003e4bc34b6d1e3e3f81046f132112dda899573cca7d17e32ce6e768.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "863680799bce798d56efbb3abd9597ea4daf03f577c4ee993198eaaae775d0b5",
+      "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/863680799bce798d56efbb3abd9597ea4daf03f577c4ee993198eaaae775d0b5.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "be4ae8238709ad6c5629fc9c8621fc64d3a132ca360098e0af4a9a1611fd7adc",
+      "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/be4ae8238709ad6c5629fc9c8621fc64d3a132ca360098e0af4a9a1611fd7adc.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "39df45a2f0c1b57f747cf713cf79d33ecd106dab8bd6bc7e67dc868d9d7c220f",
+      "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/39df45a2f0c1b57f747cf713cf79d33ecd106dab8bd6bc7e67dc868d9d7c220f.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "01608999cd4ce8b08fdb0891c7506655cdb3212c3cdca1b9214e9cb23e416827",
+      "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/01608999cd4ce8b08fdb0891c7506655cdb3212c3cdca1b9214e9cb23e416827.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "5e38d3f21784860f5c797018f17cacc3bc400430f9a03c6f1f6cc21c4be14869",
+      "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/5e38d3f21784860f5c797018f17cacc3bc400430f9a03c6f1f6cc21c4be14869.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "622226b0a446c793709b2ec0286aeaaa16b3da62492b88d1758012c47a70ac5f",
+      "reviewer": "Codex 獨立審查者（Codex thread 01a21fc0-bcaa-7321-bce1-27496685b176，代理 /root/sender_review）",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/622226b0a446c793709b2ec0286aeaaa16b3da62492b88d1758012c47a70ac5f.json"
     }
   ],
   "policy_inputs": [

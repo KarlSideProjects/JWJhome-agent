@@ -1,0 +1,21 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "d481c0fe003e4bc34b6d1e3e3f81046f132112dda899573cca7d17e32ce6e768",
+  "reviewer": "Codex（Orca 獨立審查者，session 2bc53ce4-8935-4787-bbb1-9b5f1a43442c）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 26bbfd23da1728476a1c3ac68b98ddc05200527b，交付基底 40636b49c8a07b09ebf9564560292b80736ab3bb，前次複核候選 98213d16081bbca4f4a2abb605dd42d7c1ebbdbb。第二次缺陷複核，重新核對直接差異、已讀依賴及所屬合約，git diff --check 通過，flow_checker.py explain 與四份 packet 指紋相符。",
+    "Python 3.11 的九份本機相關測試檔重跑共 183 通過。作者 make-check.log 為 910 通過、18 略過。",
+    "針對 pve_local.py:97–160、pve.py:147–149、173–184、199–305、pve_snapshot client:59–98、writer:103–124 及 sender.pve-local.mmd、pve-guest-disk-space.md 逐一核對。兩個前次阻擋項目已關閉。",
+    "重跑舊 8 GiB、新 64 GiB 同節點同名同 VMID、uptime 20→25 的案例。核心與查詢逾時的最終快照都省略 disks，查詢成功的最終快照只有 64 GiB 新資料；舊掛載路徑不再出現。",
+    "用實際 PveSnapshotClient 與 PveCollector、受控時鐘及暫存檔重現 observed_at=1599、guest_disks_at=1000、讀取時間=1601，資源快照成功且 601 秒明細省略。另用 build_full_payload 驗證MQTT 組包出口在明細 600 秒時仍包含、601 秒就剔除。",
+    "同 observed_at 的第二次讀取可補上 disks，網路收送及磁碟讀寫的四個速率維持 10/20/30/40 B/s；以不同計數模擬重讀，下一個新樣本仍沿用第一次讀取的基準。個別收集上限與同時間戳 MQTT 容量退讓均省略 disks 且保留 inventory 與 disk_space；九份測試也覆蓋 full payload 上限。",
+    "以五個客體及每次 1.1 秒的假查詢驗證，前兩輪各有兩個不同客體的明細，第三輪覆蓋其餘客體。每輪核心都保留完整客體清單。查詢跳過、失敗或超限時缺 disks 表示這輪未知；成功且沒有可列磁碟才是空陣列。與契約一致。",
+    "獨立以 UV_NO_SYNC=1、PYTHONDONTWRITEBYTECODE=1、PYTEST_ADDOPTS='-p no:cacheprovider' 重跑同一候選的 make check，910 通過、18 略過，與作者記錄一致。"
+  ],
+  "limitations": [
+    "未部署或連線 PVE 實機，未執行完整 PVE/systemd 安裝驗收、線上 CI 或 HTTPS 逐顆明細驗收。",
+    "逐顆明細不會累積成跨輪完整清單。實際 pvesh 啟動時間、SMART 所耗時間、每輪取得的份額和部署上可見的頻率未量測。受控輪替證據不保證實機每輪會採到幾台；原有 systemd smoke 的 pvesh fixture 未提供 config 成功回應。"
+  ]
+}

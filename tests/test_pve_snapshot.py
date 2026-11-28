@@ -73,7 +73,7 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
 
     path, data = snapshot
     data['resources'] = [
-        {'node': 'node1', 'type': 'qemu', 'vmid': 101, 'status': 'running', 'netin': 100},
+        {'node': 'node1', 'type': 'qemu', 'vmid': 101, 'status': 'running', 'netin': 100, 'disk': 0, 'maxdisk': 500},
         {'node': 'node1', 'type': 'lxc', 'vmid': 102, 'status': 'stopped'},
     ]
     data['smart']['/dev/sda'] = {'health': 'FAILED'}
@@ -84,8 +84,10 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
     first = guests.poll_once()
     assert first['observed_at'] == 1000
     assert [g['type'] for g in first['guests']] == ['qemu', 'lxc']
+    assert first['guests'][0]['disk_space'] == {'used_bytes': None, 'total_bytes': 500}
     assert smart.poll_once()['status'] == 'critical'
     data['resources'][0]['netin'] = 200
+    data['resources'][0]['maxdisk'] = 600
     path.write_text(json.dumps(data))
     assert guests.poll_once() == first
     data['observed_at'] = 1010
@@ -94,6 +96,7 @@ def test_local_collectors_repeat_refresh_stale_and_partial(client, snapshot):
     path.write_text(json.dumps(data))
     refreshed = guests.poll_once()
     assert refreshed['guests'][0]['network_io']['total']['rate']['rx_bytes_per_s'] == 10
+    assert refreshed['guests'][0]['disk_space']['total_bytes'] == 600
     failed = smart.poll_once()
     assert failed['partial'] and failed['errors']['/dev/sda'] == 'collection_failed'
     assert failed['status'] == 'critical' and failed['alerts']
@@ -146,3 +149,85 @@ def test_partial_smart_never_refreshes_retained_healthy_disk_time(client, snapsh
     path.write_text(json.dumps(data))
     result = smart.poll_once()
     assert result['status'] == 'ok' and result['observed_at'] == 3010
+
+
+def test_failed_collection_omits_disk_details_without_mutating_last_good(client, snapshot):
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    path, data = snapshot
+    data['resources'] = [{'node': 'node1', 'type': 'qemu', 'vmid': 100,
+                          'guest_disks': [{'slot': 'scsi0', 'mount_path': None,
+                                           'used_bytes': None, 'total_bytes': 100}], 'guest_disks_at': 1000}]
+    path.write_text(json.dumps(data))
+    collector = PveCollector(client, wall_clock=lambda: client.clock())
+    assert collector.poll_once()['guests'][0]['disks']
+    client.clock = lambda: 1701
+    error = collector.poll_once()
+    assert error['status'] == 'error' and 'disks' not in error['guests'][0]
+    assert collector._last_good['guests'][0]['disks']
+
+
+def test_late_details_same_sample_preserve_io_and_expire(client, snapshot):
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    path, data = snapshot
+    data['observed_at'] = 900
+    data['resources'] = [{'node': 'node1', 'type': 'qemu', 'vmid': 100, 'name': 'vm',
+                          'status': 'running', 'uptime': 50, 'netin': 100}]
+    client.clock = lambda: 900
+    collector = PveCollector(client, wall_clock=lambda: client.clock())
+    path.write_text(json.dumps(data))
+    collector.poll_once()
+    data['observed_at'] = 1000
+    data['resources'][0].update(uptime=150, netin=1100)
+    client.clock = lambda: 1000
+    path.write_text(json.dumps(data))
+    core = collector.poll_once()
+    assert core['guests'][0]['network_io']['total']['rate']['rx_bytes_per_s'] == 10
+    assert 'disks' not in core['guests'][0]
+    data['resources'][0]['guest_disks'] = [{'slot': 'scsi0', 'mount_path': None,
+                                           'used_bytes': None, 'total_bytes': 100}]
+    data['resources'][0]['guest_disks_at'] = 1000
+    path.write_text(json.dumps(data))
+    updated = collector.poll_once()
+    assert updated['guests'][0]['disks'][0]['total_bytes'] == 100
+    assert updated['guests'][0]['network_io'] == core['guests'][0]['network_io']
+    client.clock = lambda: 1601
+    assert 'disks' not in collector.snapshot()['guests'][0]
+
+
+def test_fresh_reader_discards_601_second_old_details(client, snapshot):
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    path, data = snapshot
+    data['observed_at'] = 1599
+    data['resources'] = [{'node': 'node1', 'type': 'qemu', 'vmid': 100, 'guest_disks_at': 1000,
+                          'guest_disks': [{'slot': 'scsi0', 'mount_path': None,
+                                           'used_bytes': None, 'total_bytes': 100}]}]
+    client.clock = lambda: 1601
+    path.write_text(json.dumps(data))
+    collector = PveCollector(client, wall_clock=lambda: client.clock())
+    assert 'disks' not in collector.poll_once()['guests'][0]
+
+
+def test_same_name_replacement_has_no_old_disk_during_core_or_late_update(client, snapshot):
+    from hwmonitor_mqtt.collectors.pve import PveCollector
+    path, data = snapshot
+    old_disk = {'slot': 'mp0', 'mount_path': '/old-private', 'used_bytes': None, 'total_bytes': 8 * 1024**3}
+    data['resources'] = [{'node': 'node1', 'type': 'lxc', 'vmid': 100, 'name': 'same', 'status': 'running',
+                          'uptime': 20, 'maxdisk': 8 * 1024**3, 'disk': 0,
+                          'guest_disks': [old_disk], 'guest_disks_at': 1000}]
+    collector = PveCollector(client, wall_clock=lambda: client.clock())
+    path.write_text(json.dumps(data))
+    assert collector.poll_once()['guests'][0]['disks'] == [old_disk]
+    data['observed_at'] = 1035
+    data['resources'][0] = {'node': 'node1', 'type': 'lxc', 'vmid': 100, 'name': 'same', 'status': 'running',
+                            'uptime': 25, 'maxdisk': 64 * 1024**3, 'disk': 0}
+    client.clock = lambda: 1035
+    path.write_text(json.dumps(data))
+    core = collector.poll_once()['guests'][0]
+    assert core['disk_space']['total_bytes'] == 64 * 1024**3 and 'disks' not in core
+    data['resources'][0]['guest_disks'] = [{'slot': 'rootfs', 'mount_path': '/', 'used_bytes': 0,
+                                           'total_bytes': 64 * 1024**3}]
+    data['resources'][0]['guest_disks_at'] = 1035
+    path.write_text(json.dumps(data))
+    updated = collector.poll_once()['guests'][0]
+    assert updated['disks'][0]['mount_path'] == '/'
+    assert '/old-private' not in json.dumps(updated)

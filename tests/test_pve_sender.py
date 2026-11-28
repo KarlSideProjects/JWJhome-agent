@@ -87,6 +87,25 @@ def test_snapshot_maps_resources_to_fixture_contract_and_filters_node(monkeypatc
     }
 
 
+@pytest.mark.parametrize("kind,status,disk,total,expected", [
+    ("lxc", "running", 0, 100, {"used_bytes": 0, "total_bytes": 100}),
+    ("lxc", "running", 0, 0, None),
+    ("lxc", "running", 40, 0, {"used_bytes": 40, "total_bytes": 0}),
+    ("lxc", "stopped", 0, 100, None),
+    ("qemu", "running", 55, 100, {"used_bytes": None, "total_bytes": 100}),
+    ("qemu", "stopped", 0, 0, None),
+    ("qemu", "running", None, None, None),
+])
+def test_guest_disk_space_uses_only_trusted_pve_values(kind, status, disk, total, expected):
+    class Api:
+        config = config("https://pve.example:8006")
+        def resources(self):
+            return [{"type": kind, "vmid": 100, "node": "node-a", "status": status,
+                     "disk": disk, "maxdisk": total, "diskread": 987}]
+    guest = PveCollector(Api()).poll_once(now=1000)["guests"][0]
+    assert guest.get("disk_space") == expected
+
+
 def test_guest_io_rates_use_monotonic_intervals_and_reset_unknown_baselines():
     class Clock:
         value = 100.0
@@ -138,7 +157,7 @@ def test_snapshot_uses_the_shared_virtualization_v1_fixture():
         def resources(self):
             return [
                 {"type": "qemu", "vmid": 100, "node": "pve-node-a", "name": "web-vm", "status": "running",
-                 "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648},
+                 "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648, "maxdisk": 34359738368},
                 {"type": "lxc", "vmid": 101, "node": "pve-node-a", "name": "db-ct", "status": "stopped",
                  "uptime": 0, "maxcpu": 1, "maxmem": 1073741824},
             ]
@@ -153,7 +172,7 @@ def test_verified_tls_api_fixture_flows_through_client_and_collector(tmp_path):
                     "-addext", "subjectAltName=DNS:localhost"], check=True, capture_output=True)
     raw = [
         {"type": "qemu", "vmid": 100, "node": "pve-node-a", "name": "web-vm", "status": "running",
-         "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648},
+         "uptime": 120, "maxcpu": 2, "cpu": .25, "mem": 536870912, "maxmem": 2147483648, "maxdisk": 34359738368},
         {"type": "lxc", "vmid": 101, "node": "pve-node-a", "name": "db-ct", "status": "stopped",
          "uptime": 0, "maxcpu": 1, "maxmem": 1073741824},
     ]
@@ -332,6 +351,26 @@ def test_oversize_inventory_reports_capacity_error_without_truncating():
     snapshot = PveCollector(Api()).poll_once(now=100)
     assert snapshot["status"] == "error" and snapshot["error"] == "capacity_error"
     assert "guests" not in snapshot
+
+
+def test_600_guests_keep_inventory_and_io_when_disk_space_exceeds_limit():
+    class Api:
+        config = config("https://pve.example:8006")
+        counter = 100
+        def resources(self):
+            return [{"type": "qemu", "vmid": 100 + i, "node": "node-a", "name": "n" * 30,
+                     "status": "running", "maxdisk": 34359738368, "diskread": self.counter}
+                    for i in range(600)]
+    api = Api()
+    clock = iter([10, 20])
+    collector = PveCollector(api, monotonic=lambda: next(clock))
+    first = collector.poll_once(now=100)
+    assert first["status"] == "ok" and len(first["guests"]) == 600
+    assert all("disk_space" not in guest for guest in first["guests"])
+    api.counter += 100
+    second = collector.poll_once(now=110)
+    assert len(second["guests"]) == 600
+    assert second["guests"][0]["disk_io"]["total"]["rate"]["read_bytes_per_s"] == 10
 
 
 def test_oversized_api_integer_is_rejected_and_poller_recovers():
@@ -640,6 +679,32 @@ def test_full_host_payload_keeps_base_metrics_when_guest_snapshot_exceeds_limit(
     assert payload["virtualization"]["error"] == "capacity_error"
     assert "guests" not in payload["virtualization"]
     assert len(json.dumps(payload, separators=(",", ":")).encode()) <= 262144
+
+
+def test_full_payload_omits_disk_space_without_changing_cached_snapshot(monkeypatch):
+    from hwmonitor_mqtt.agents import agent_sender_async as sender
+    class Api:
+        config = config("https://pve.example:8006")
+        def resources(self):
+            return [{"type": "qemu", "vmid": 100 + i, "node": "node-a", "status": "running",
+                     "maxdisk": 34359738368} for i in range(100)]
+    collector = PveCollector(Api())
+    snapshot = collector.poll_once(now=100)
+    monkeypatch.setattr(sender, "pve_collector", collector)
+    for key, value in {"cpu": {}, "memory": {}, "system": {}, "disk_io": {}, "temperatures": {},
+                       "network_io": {}, "gpu": [],
+                       "disk_smart": {"devices": {"sda": {"raw_attributes": [1, 2]}}}}.items():
+        monkeypatch.setitem(sender.metrics, key, value)
+    initial = sender.build_full_payload(now_ts=100)
+    size = len(json.dumps(initial, separators=(",", ":")).encode())
+    monkeypatch.setitem(sender.metrics, "temperatures", {"sample": "x" * (262144 - size)})
+    payload = sender.build_full_payload(now_ts=100)
+    assert payload["virtualization"]["status"] == "ok"
+    assert len(payload["virtualization"]["guests"]) == 100
+    assert all("disk_space" not in guest for guest in payload["virtualization"]["guests"])
+    assert len(json.dumps(payload, separators=(",", ":")).encode()) <= 262144
+    assert payload["disk_smart"]["devices"]["sda"]["raw_attributes"] == [1, 2]
+    assert collector.snapshot() == snapshot
 
 
 def test_slow_api_poll_does_not_block_host_payload(monkeypatch):

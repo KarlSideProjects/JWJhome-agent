@@ -1,0 +1,21 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "bde45324a079292df0c2dbbcac440ac743d04939681526321c124754f67dbb7c",
+  "reviewer": "Codex 獨立審查者（Orca orca_session_id:c13064fd-8743-4c47-a9bb-c257d8c2e4e6）",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "候選 5695a313584d992d090be889eabb7a69535e3fd8，整批基底 b3b255ef5be50b4aa4b7b275b45e84a3a890d597。本次為 682fe7b 完整獨立審查後第一輪針對缺陷的複核。核對封包與工作樹解釋的指紋一致，並把其 56 份直接輸入版本的 SHA-256 與行數對到兩個 Git commit。",
+    "在已確認乾淨的候選上，以 Python 3.11 重跑 PYTHONPATH=. make check，890 通過、18 跳過。使用提供的 focused.json 完整命令和 PYTHONPATH 重跑 tests/test_pve_sender.py、tests/test_pve_snapshot.py、tests/test_pve_local.py，83 通過。原收據記錄的是上次 HEAD，這次的獨立執行已綁定新候選。兩次退出碼皆為 0。",
+    "git diff --check 及工作樹乾淨檢查通過。用指定基底執行 flow_checker.py check，只回報新指紋尚缺這四份現行審查。",
+    "核對 docs/flows/pve-guest-disk-space.md:1–7、docs/flows/sender.pve-local.mmd:1–28 與初審讀過的 docs/flows/contracts.md 原生 PVE 契約。與上次候選比較的直接變更為契約、流程圖、採集器、完整發布與對應測試。快照寫入、信任驗證、時間窗和 HTTPS 來源沿用已查驗的程式。",
+    "核對 hwmonitor_mqtt/collectors/pve.py:64–75、97–107、114–178 與 hwmonitor_mqtt/agents/agent_sender_async.py:779–793。執行中的 LXC 雙零在舊候選會變成兩個已知的零，新候選省略 disk_space。零用量且容量 100 bytes 時仍輸出兩個值。QEMU 已知容量及其他原有欄位仍由相同轉換處理。",
+    "重播初審完全相同的 600 台 QEMU 輸入，資源 JSON 172,210 bytes。基底與本候選都回傳相同的 600 台、238,309 bytes 快照。舊候選錯誤且無 guests。用同一取樣時間重讀，保持原結果；新取樣相隔 10 秒且累計增加 100 bytes，所有客機仍得到 10 bytes/s。原有的 900 台超限路徑在冷快取回 capacity_error 且無 guests，暖快取回 capacity_error 並留存上一份清單與其時間。",
+    "執行實際 publish_metrics 至本機替代 MQTT client。恰好 262,144 bytes 仍帶 disk_space；輸入只加 1 byte 時省略該欄位，100 台客機保留、快取完全相同、SMART 原始屬性保留，實際訊息為 256,245 bytes。再增大輸入後，原有容量錯誤及 SMART 原始屬性縮減仍生效，輸出 256,571 bytes；同時保留 SMART 關鍵值。重讀同一取樣後可取回原快照。",
+    "tests/test_pve_sender.py:90–105、345–375、662–710 與 tests/test_pve_snapshot.py:70–108 涵蓋新增雙零、快照容量、最終訊息超限、原有容量錯誤、重複與過期取樣、快取及 I/O。docs/flow-manifest.json:3162 已綁定 fixture，唯讀模擬修改它的位元組，該流程及兩個依賴者的指紋都改變。"
+  ],
+  "limitations": [
+    "本次重播使用合成 PVE 資源、本機 HTTPS fixture、本機替代 MQTT client 與安裝 fixture。未部署、未重新編譯或執行 PVE 實機驗收。",
+    "獨立模型用量未取得。"
+  ]
+}

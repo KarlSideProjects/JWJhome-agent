@@ -10,6 +10,8 @@ import stat
 import subprocess
 import time
 
+from hwmonitor_mqtt.collectors.pve import guest_disks
+
 
 _PVESH = "/usr/bin/pvesh"
 _MAX_OUTPUT = 1048576
@@ -17,6 +19,9 @@ _TIMEOUT = 15
 _TOTAL_TIMEOUT = 30
 _MAX_TOTAL = 900000
 _MAX_DISKS = 64
+_MAX_GUEST_CONFIGS = 9
+_CONFIG_TIMEOUT = 2
+_CONFIG_BUDGET = 4
 
 
 def _run(args, timeout):
@@ -61,7 +66,8 @@ def _run(args, timeout):
         process.stdout.close()
 
 
-def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.time, monotonic=time.monotonic):
+def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.time, monotonic=time.monotonic,
+                     previous=None, on_ready=None):
     node = hostname()
     if isinstance(node, str):
         node = node.split(".", 1)[0]
@@ -73,16 +79,17 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
     deadline = monotonic() + _TOTAL_TIMEOUT
     total = 0
 
-    def get(endpoint, *args):
+    def get(endpoint, *args, timeout=_TIMEOUT, account=True):
         nonlocal total
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise TimeoutError("snapshot deadline")
-        raw = runner([_PVESH, "--noproxy", "get", endpoint, "--output-format", "json", *args], min(_TIMEOUT, remaining))
+        raw = runner([_PVESH, "--noproxy", "get", endpoint, "--output-format", "json", *args], min(timeout, remaining))
         if len(raw.encode() if isinstance(raw, str) else raw) > _MAX_OUTPUT:
             raise ValueError("output too large")
         value = json.loads(raw)
-        total += len(json.dumps(value).encode())
+        if account:
+            total += len(json.dumps(value).encode())
         if total > _MAX_TOTAL:
             raise ValueError("snapshot too large")
         return value
@@ -91,7 +98,8 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         resources = get("/cluster/resources", "--type", "vm")
         if not isinstance(resources, list) or any(not isinstance(row, dict) for row in resources):
             raise ValueError
-        snapshot["resources"] = [row for row in resources if row.get("node") == node]
+        snapshot["resources"] = [{key: value for key, value in row.items() if key not in {"guest_disks", "guest_disks_at"}}
+                                 for row in resources if row.get("node") == node]
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
         snapshot["errors"]["resources"] = "collection_failed"
 
@@ -102,7 +110,7 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
         snapshot["disks"] = disks
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
         snapshot["errors"]["disks"] = "collection_failed"
-        return snapshot
+        disks = []
 
     if len(disks) > _MAX_DISKS:
         snapshot["errors"]["disk_limit"] = len(disks) - _MAX_DISKS
@@ -119,4 +127,34 @@ def collect_snapshot(*, runner=_run, hostname=socket.gethostname, clock=time.tim
             snapshot["smart"][path] = smart
         except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
             snapshot["errors"].setdefault("smart", {})[path] = "collection_failed"
+    resources = snapshot["resources"] or []
+    eligible = sorted((row for row in resources if row.get("node") == node
+                       and row.get("type") in ("lxc", "qemu")
+                       and type(row.get("vmid")) is int and 0 < row["vmid"] <= 999999999),
+                      key=lambda row: (row["type"], row["vmid"]))
+    previous = previous if isinstance(previous, dict) and previous.get("node") == node else {}
+    cursor = previous.get("guest_disks_cursor", 0)
+    cursor = cursor if type(cursor) is int and cursor >= 0 else 0
+    snapshot["guest_disks_cursor"] = cursor % len(eligible) if eligible else 0
+    if on_ready is not None:
+        on_ready(snapshot)
+    config_deadline = min(deadline, monotonic() + _CONFIG_BUDGET)
+    for _ in range(min(_MAX_GUEST_CONFIGS, len(eligible))):
+        remaining = config_deadline - monotonic()
+        if remaining < _CONFIG_TIMEOUT:
+            break
+        row = eligible[snapshot["guest_disks_cursor"]]
+        snapshot["guest_disks_cursor"] = (snapshot["guest_disks_cursor"] + 1) % len(eligible)
+        try:
+            config = get(f"/nodes/{node}/{row['type']}/{row['vmid']}/config", "--current", "1",
+                         timeout=min(_CONFIG_TIMEOUT, remaining), account=False)
+            details = guest_disks(row['type'], config, row)
+            if details is not None:
+                encoded = len(json.dumps(details).encode()) + 64
+                if total + encoded <= _MAX_TOTAL:
+                    row['guest_disks'] = details
+                    row['guest_disks_at'] = snapshot["observed_at"]
+                    total += encoded
+        except (ValueError, TypeError, OSError, subprocess.SubprocessError, RuntimeError):
+            continue
     return snapshot

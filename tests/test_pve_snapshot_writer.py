@@ -136,3 +136,113 @@ def test_root_group_cannot_be_used_as_reader_group(monkeypatch):
     monkeypatch.setattr(pve_snapshot.os, 'open', lambda *args, **kwargs: pytest.fail('must reject before opening'))
     with pytest.raises(OSError, match='reader group'):
         pve_snapshot._open_directory(0)
+
+
+def test_previous_snapshot_requires_trusted_regular_file(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    target = tmp_path / 'snapshot.json'
+    target.write_text('{"version":1,"node":"node"}')
+    target.chmod(0o640)
+    real_fstat = os.fstat
+    def trusted(fd):
+        info = real_fstat(fd)
+        return SimpleNamespace(st_uid=0, st_gid=123, st_mode=info.st_mode, st_size=info.st_size)
+    monkeypatch.setattr(pve_snapshot.os, 'fstat', trusted)
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        assert pve_snapshot._read_previous(fd, 123) == {'version': 1, 'node': 'node'}
+        assert pve_snapshot._read_previous(fd, 124) is None
+        target.chmod(0o666)
+        assert pve_snapshot._read_previous(fd, 123) is None
+        target.unlink()
+        target.symlink_to('other')
+        assert pve_snapshot._read_previous(fd, 123) is None
+    finally:
+        os.close(fd)
+
+
+def test_optional_second_write_failure_and_unchanged_core(monkeypatch, tmp_path, capsys):
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.setattr(sys, 'argv', ['pve_snapshot'])
+    monkeypatch.setattr(pve_snapshot.os, 'geteuid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.os, 'getegid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.grp, 'getgrnam', lambda _: SimpleNamespace(gr_gid=123))
+    monkeypatch.setattr(pve_snapshot, '_open_directory', lambda _: os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY))
+    monkeypatch.setattr(pve_snapshot, '_read_previous', lambda *args: None)
+    monkeypatch.setattr(pve_snapshot, '_validate_directory', lambda *args, **kwargs: None)
+    writes = []
+    def write(fd, snapshot, gid):
+        writes.append(json.loads(json.dumps(snapshot)))
+        if len(writes) == 2:
+            raise OSError('injected failure')
+    monkeypatch.setattr(pve_snapshot, '_write_snapshot', write)
+    def collect(*, previous, on_ready):
+        snapshot = {'version': 1, 'resources': []}
+        on_ready(snapshot)
+        snapshot['guest_disks_cursor'] = 1
+        return snapshot
+    monkeypatch.setattr(pve_snapshot, 'collect_snapshot', collect)
+    pve_snapshot.main()
+    assert len(writes) == 2 and writes[0] == {'version': 1, 'resources': []}
+    assert 'optional guest disk snapshot write failed' in capsys.readouterr().err
+    writes.clear()
+    def unchanged(*, previous, on_ready):
+        snapshot = {'version': 1, 'resources': []}
+        on_ready(snapshot)
+        return snapshot
+    monkeypatch.setattr(pve_snapshot, 'collect_snapshot', unchanged)
+    pve_snapshot.main()
+    assert len(writes) == 1
+
+
+def test_optional_write_is_not_attempted_for_timestamp_only(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.setattr(sys, 'argv', ['pve_snapshot'])
+    monkeypatch.setattr(pve_snapshot.os, 'geteuid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.os, 'getegid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.grp, 'getgrnam', lambda _: SimpleNamespace(gr_gid=123))
+    monkeypatch.setattr(pve_snapshot, '_open_directory', lambda _: os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY))
+    monkeypatch.setattr(pve_snapshot, '_read_previous', lambda *args: None)
+    writes = []
+    monkeypatch.setattr(pve_snapshot, '_write_snapshot', lambda *args: writes.append(True))
+    def collect(*, previous, on_ready):
+        snapshot = {'resources': [{'guest_disks': [], 'guest_disks_at': 1}], 'guest_disks_cursor': 0}
+        on_ready(snapshot)
+        snapshot['resources'][0]['guest_disks_at'] = 2
+        return snapshot
+    monkeypatch.setattr(pve_snapshot, 'collect_snapshot', collect)
+    pve_snapshot.main()
+    assert len(writes) == 1
+
+
+def test_initial_write_and_untrusted_second_write_remain_fatal(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.setattr(sys, 'argv', ['pve_snapshot'])
+    monkeypatch.setattr(pve_snapshot.os, 'geteuid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.os, 'getegid', lambda: 0)
+    monkeypatch.setattr(pve_snapshot.grp, 'getgrnam', lambda _: SimpleNamespace(gr_gid=123))
+    monkeypatch.setattr(pve_snapshot, '_open_directory', lambda _: os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY))
+    monkeypatch.setattr(pve_snapshot, '_read_previous', lambda *args: None)
+    monkeypatch.setattr(pve_snapshot, '_validate_directory', lambda *args, **kwargs: None)
+    def collect(*, previous, on_ready):
+        snapshot = {'resources': [], 'guest_disks_cursor': 0}
+        on_ready(snapshot)
+        snapshot['guest_disks_cursor'] = 1
+        return snapshot
+    monkeypatch.setattr(pve_snapshot, 'collect_snapshot', collect)
+    def fail_first(*args):
+        raise OSError('core write failed')
+    monkeypatch.setattr(pve_snapshot, '_write_snapshot', fail_first)
+    with pytest.raises(OSError, match='core write failed'):
+        pve_snapshot.main()
+    calls = []
+    def untrusted(*args):
+        calls.append(1)
+        if len(calls) == 2:
+            raise pve_snapshot.UntrustedSnapshotError('invalid snapshot target')
+    monkeypatch.setattr(pve_snapshot, '_write_snapshot', untrusted)
+    with pytest.raises(pve_snapshot.UntrustedSnapshotError):
+        pve_snapshot.main()
