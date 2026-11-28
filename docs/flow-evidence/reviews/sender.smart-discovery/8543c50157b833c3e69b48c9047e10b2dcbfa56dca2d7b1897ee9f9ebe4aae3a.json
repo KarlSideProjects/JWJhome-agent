@@ -1,0 +1,14 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "8543c50157b833c3e69b48c9047e10b2dcbfa56dca2d7b1897ee9f9ebe4aae3a",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.smart-discovery.mmd 的可執行檔探索及 local snapshot 分支對照已覆核的 sender.pve-local.mmd 與 contracts.md 第 17 行。Windows 來源設定覆寫不介入讀取快照或 SMART 路徑。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

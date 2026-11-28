@@ -1,0 +1,14 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "d5a569cc6a07bad950f167371633e6a95614df1b99e87e72c2573c30abe56e65",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.pve-local.mmd 的固定 pvesh、快照信任模型、原生服務與失敗 rollback 對照 contracts.md 第 11、17 行。Linux/PVE 設定保存已在更新契約明寫保留，原生服務與 SMART 行為無相應變動。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

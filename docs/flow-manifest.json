@@ -828,7 +828,7 @@
     {
       "path": "bootstrap-source.ps1",
       "kind": "file",
-      "md5": "e995d663d39c5bfcd8ebd839034bb754"
+      "md5": "6983d38a9266eba3328d50974714c759"
     },
     {
       "path": "Dockerfile.source",
@@ -878,7 +878,7 @@
     {
       "path": "scripts/windows/activate_source.ps1",
       "kind": "file",
-      "md5": "7dae98890f5fe246840b77badfbdd632"
+      "md5": "6f250c9589425ba63c01513a9c7ee5e3"
     },
     {
       "path": "scripts/windows/validate_source_archive.ps1",
@@ -933,7 +933,7 @@
     {
       "path": "tests/test_windows_source_activation.py",
       "kind": "file",
-      "md5": "30d1f17b2722585f274c65989b1571c4"
+      "md5": "1aa28c67b86d66137dfe488d5edc19d1"
     },
     {
       "path": "tests/test_windows_source_archive.py",
@@ -943,7 +943,7 @@
     {
       "path": "tests/test_windows_source_bootstrap.py",
       "kind": "file",
-      "md5": "c1716e42f88d98a3d28dd89d7d595bb1"
+      "md5": "97f9e3a9608eb59fc1948f740089ad7a"
     },
     {
       "path": "tests/test_windows_source_trust.py",
@@ -2819,7 +2819,15 @@
           "path": "bootstrap-source.ps1"
         },
         {
-          "node": "G",
+          "node": "AB",
+          "path": "bootstrap-source.ps1"
+        },
+        {
+          "node": "AC",
+          "path": "bootstrap-source.ps1"
+        },
+        {
+          "node": "AD",
           "path": "bootstrap-source.ps1"
         },
         {
@@ -3733,6 +3741,76 @@
       "reviewer": "independent Orca reviewer orca_session_id:5586d958-f9c4-4e36-a14c-b71d26ff0c3b",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e6c0b4afd1b0b35cbb29933be8fb3082d5f6e53e9c730e827c7a055e2981b937.json"
+    },
+    {
+      "feature": "development.delivery",
+      "fingerprint": "ecbc8c7ad4b7217c1e071fd99a2a1511af63a1db3cde55f1d99164146530f266",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/development.delivery/ecbc8c7ad4b7217c1e071fd99a2a1511af63a1db3cde55f1d99164146530f266.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "7b07ba4fd4866d0a4c3e05c258439ec8365d3ff7545c666e583d5bf34c7b97f7",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/7b07ba4fd4866d0a4c3e05c258439ec8365d3ff7545c666e583d5bf34c7b97f7.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "9770fd937f5f900fbfdeba355247939478de2bf6ccc77ba206b3137eae015c79",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/9770fd937f5f900fbfdeba355247939478de2bf6ccc77ba206b3137eae015c79.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "ad24aa3764171d5079043a0b35ae777ea2654b776d01abde1086157237c8d0a8",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/ad24aa3764171d5079043a0b35ae777ea2654b776d01abde1086157237c8d0a8.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "f151e145335ce0091a0c0e355078c1cb859ba7137fdd87b44d8765cacc02b3ea",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/f151e145335ce0091a0c0e355078c1cb859ba7137fdd87b44d8765cacc02b3ea.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "d5a569cc6a07bad950f167371633e6a95614df1b99e87e72c2573c30abe56e65",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/d5a569cc6a07bad950f167371633e6a95614df1b99e87e72c2573c30abe56e65.json"
+    },
+    {
+      "feature": "sender.release-inspection",
+      "fingerprint": "5889a14149f65e4a4b49130b11a085d0541f2aac623f8b1ba2effcf30ea2a2db",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-inspection/5889a14149f65e4a4b49130b11a085d0541f2aac623f8b1ba2effcf30ea2a2db.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "05ab6ef85be0179b38e31186b8f3e0a5de15568e2eb370a308983e4a9b5b183a",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/05ab6ef85be0179b38e31186b8f3e0a5de15568e2eb370a308983e4a9b5b183a.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "8543c50157b833c3e69b48c9047e10b2dcbfa56dca2d7b1897ee9f9ebe4aae3a",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/8543c50157b833c3e69b48c9047e10b2dcbfa56dca2d7b1897ee9f9ebe4aae3a.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "90a5e749aa29916b6099ee43cd202180c7954df6767f9675e33c99875675e6aa",
+      "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/90a5e749aa29916b6099ee43cd202180c7954df6767f9675e33c99875675e6aa.json"
     }
   ],
   "policy_inputs": [

@@ -11,14 +11,17 @@ flowchart TD
     H{"Linux Docker or native PVE"}
     K["Check Docker conflicts and prepare local PVE identity"]
     R["Check previous service or container; pin recognized previous Docker image when present"]
-    G["Preserve protected MQTT settings or prompt and create private settings"]
+    G["Linux/PVE: preserve protected MQTT settings or prompt and create private settings"]
+    AB{"Windows MQTT settings already saved?"}
+    AC["Show saved broker host, port and username. Show whether a password is set. Ask whether to overwrite. Default to keep."]
+    AD["Prompt for broker and credentials. Create protected settings or stage the confirmed replacement."]
     I["Stage source inputs and preserve previous inputs"]
     J["Reject conflicting Compose overrides; build and start Python Docker sender"]
     L["Preserve PVE units, snapshot and runtime; install local adapter and Python sender; require expected command and stable PID"]
-    M["Preserve recognized Windows task, source and runtime; install Python, reuse hardware dependencies or download pinned defaults via GitHub asset API or release URL and verify SHA-256"]
+    M["Preserve recognized Windows task, source and runtime. Apply any staged MQTT replacement after stopping the previous task. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
     N["Start scheduled task and require it remains running; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
     O["Commit source marker after stable activation; remove recovery data where possible"]
-    P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task; retain private backup if recovery fails"]
+    P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task. Restore replaced Windows MQTT settings before restarting the prior task. Retain private backup if recovery fails."]
     Q["Unknown installation, unsafe path, invalid archive or unavailable prerequisite stops the operation"]
     A --> B
     B -->|Windows| C
@@ -30,8 +33,13 @@ flowchart TD
     C -->|Linux/PVE| D
     D --> E
     E -->|Windows new| Y
-    E -->|Windows existing| G
-    Y --> G
+    E -->|Windows existing| AB
+    Y --> AB
+    AB -->|yes| AC
+    AB -->|no| AD
+    AC -->|keep| M
+    AC -->|overwrite| AD
+    AD --> M
     E -->|Linux/PVE| F
     F --> H
     H -->|Linux| R
@@ -39,7 +47,6 @@ flowchart TD
     K --> R
     R --> G
     G -->|Linux/PVE| I
-    G -->|Windows| M
     I -->|Linux| J
     I -->|PVE| L
     J --> O

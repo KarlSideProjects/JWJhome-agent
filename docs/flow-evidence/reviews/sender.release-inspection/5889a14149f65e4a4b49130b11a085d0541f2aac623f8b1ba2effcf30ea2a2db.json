@@ -1,0 +1,14 @@
+{
+  "feature": "sender.release-inspection",
+  "fingerprint": "5889a14149f65e4a4b49130b11a085d0541f2aac623f8b1ba2effcf30ea2a2db",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.release-inspection.mmd 的 exact archive、manifest、二進位、notice、獨立記錄界線對照 contracts.md 第 3、5、9 行。Windows 來源 MQTT 選擇與編譯發行檢查的資產輸入無交互。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

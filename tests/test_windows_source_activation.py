@@ -21,6 +21,8 @@ def test_start_failure_restores_previous_source_runtime_and_settings(tmp_path):
     source_tree(root, 'old')
     source_tree(stage, 'new')
     (root / '.env').write_text('private settings')
+    staged_env = tmp_path / 'staged-env'
+    staged_env.write_text('new settings')
     (root / '.venv').mkdir()
     (root / '.venv' / 'python').write_text('old runtime')
     (root / '.hwmonitor-mqtt-bootstrap').write_text('old commit')
@@ -31,11 +33,11 @@ function Get-ScheduledTask { param($TaskName, $ErrorAction) [pscustomobject]@{St
 function Export-ScheduledTask { param($TaskName) '<Task />' }
 function Stop-ScheduledTask { param($TaskName) $global:state = 'Ready' }
 function Register-ScheduledTask { param($TaskName, $Xml, [switch]$Force) }
-function Start-ScheduledTask { param($TaskName) $global:attempts++; if ($global:attempts -eq 1) { throw 'injected start failure' } }
+function Start-ScheduledTask { param($TaskName) $global:attempts++; if ($global:attempts -eq 1) { if ((Get-Content -Raw (Join-Path $env:ROOT '.env')) -ne 'new settings') { throw 'new settings missing' }; throw 'injected start failure' }; if ((Get-Content -Raw (Join-Path $env:ROOT '.env')) -ne 'private settings') { throw 'old settings not restored before restart' } }
 function powershell.exe { New-Item -ItemType Directory -Path (Join-Path $env:ROOT '.venv') | Out-Null; Set-Content -LiteralPath (Join-Path $env:ROOT '.venv/new-python') -Value 'new runtime'; $global:LASTEXITCODE = 0 }
-try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedSource $env:STAGE -Source ('a' * 40); exit 0 } catch { Write-Output $_.Exception.Message; exit 1 }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedSource $env:STAGE -Source ('a' * 40) -StagedEnv $env:STAGED_ENV; exit 0 } catch { Write-Output $_.Exception.Message; exit 1 }
 '''
-    result = run_pwsh(shell, env={'ACTIVATOR': str(ACTIVATOR), 'ROOT': str(root), 'STAGE': str(stage)})
+    result = run_pwsh(shell, env={'ACTIVATOR': str(ACTIVATOR), 'ROOT': str(root), 'STAGE': str(stage), 'STAGED_ENV': str(staged_env)})
     assert result.returncode != 0
     assert 'injected start failure' in result.stdout
     assert (root / 'hwmonitor_mqtt/sender.py').read_text() == 'old'

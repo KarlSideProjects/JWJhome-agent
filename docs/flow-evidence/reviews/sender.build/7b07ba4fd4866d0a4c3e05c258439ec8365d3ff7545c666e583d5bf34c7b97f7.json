@@ -1,0 +1,14 @@
+{
+  "feature": "sender.build",
+  "fingerprint": "7b07ba4fd4866d0a4c3e05c258439ec8365d3ff7545c666e583d5bf34c7b97f7",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.build.mmd 的來源及版本、編譯、封裝及候選驗收界線對照 contracts.md 第 3、5、7、11 行。共享契約的 Windows 來源覆寫說明不涉及 Windows 編譯包或來源驗收工作流程所宣告的介面。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

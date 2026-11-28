@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$ProjectRoot,
     [Parameter(Mandatory = $true)][string]$StagedSource,
-    [Parameter(Mandatory = $true)][string]$Source
+    [Parameter(Mandatory = $true)][string]$Source,
+    [string]$StagedEnv = ''
 )
 $ErrorActionPreference = 'Stop'
 if ($Source -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid source commit.' }
@@ -38,6 +39,8 @@ $stopped = $false
 $stopIssued = $false
 $installerAttempted = $false
 $markerCommitted = $false
+$envPath = Join-Path $ProjectRoot '.env'
+$envBackup = Join-Path $backup '.env'
 New-Item -ItemType Directory -Path $backup | Out-Null
 if ($previousXml) { [IO.File]::WriteAllText((Join-Path $backup 'task.xml'), $previousXml, [Text.UTF8Encoding]::new($false)) }
 [IO.File]::WriteAllText($markerTemp, $Source + "`n", [Text.UTF8Encoding]::new($false))
@@ -53,6 +56,9 @@ function Stop-TaskAndWait {
 }
 try {
     if ($wasRunning) { Stop-TaskAndWait -TrackPrevious; $stopped = $true }
+    if ($StagedEnv) {
+        [IO.File]::Replace($StagedEnv, $envPath, $envBackup)
+    }
     foreach ($name in $names) {
         $current = Join-Path $ProjectRoot $name
         $incoming = Join-Path $StagedSource $name
@@ -112,6 +118,10 @@ try {
         }
         $reversedOld = @($movedOld.ToArray()); [array]::Reverse($reversedOld)
         foreach ($name in $reversedOld) { Move-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $ProjectRoot $name) }
+        if (Test-Path -LiteralPath $envBackup) {
+            if (Test-Path -LiteralPath $envPath) { [IO.File]::Replace($envBackup, $envPath, [NullString]::Value) }
+            else { [IO.File]::Move($envBackup, $envPath) }
+        }
         if ($previousXml -and $installerAttempted) { Register-ScheduledTask -TaskName $taskName -Xml $previousXml -Force | Out-Null }
         elseif (-not $previousXml -and $installerAttempted) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue }
         if ($wasRunning -and $stopped) { Start-ScheduledTask -TaskName $taskName }

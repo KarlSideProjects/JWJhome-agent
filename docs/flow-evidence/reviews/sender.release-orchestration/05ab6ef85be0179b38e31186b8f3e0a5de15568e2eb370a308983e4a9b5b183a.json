@@ -1,0 +1,14 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "05ab6ef85be0179b38e31186b8f3e0a5de15568e2eb370a308983e4a9b5b183a",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "以 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 比對此工作樹，核對目前對應的 packet 與 explain，確認共享輸入差異為 docs/flows/contracts.md 第 7、11 行。",
+    "sender.release-orchestration.mmd 的建置、獨立檢查、審批、發布和唯讀驗證對照 contracts.md 第 9、15 行。sender.build 與 sender.release-inspection 兩個依賴只受同一共享文件指紋影響；來源設定不介入正式發布。"
+  ],
+  "limitations": [
+    "上一輪已驗證的未變脈絡沿用。本輪覆核共享契約變動與有變相依邊界。"
+  ]
+}

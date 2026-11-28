@@ -1,0 +1,16 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "90a5e749aa29916b6099ee43cd202180c7954df6767f9675e33c99875675e6aa",
+  "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比對可信基準 b3b255ef5be50b4aa4b7b275b45e84a3a890d597 與目前工作樹，核對來源流程 packet、精確指紋及契約。沿用前兩輪親自查核的入口、提示、備份、排程復原和相依邊界。",
+    "複核 bootstrap-source.ps1 第 51–101、260–325 行及 tests/test_windows_source_bootstrap.py 第 230–292 行。Quote-EnvValue 在結尾反斜線與引號之間加入空展開，既有插值禁則阻止操作人員輸入相同 token。預覽移除空展開且密碼只回報有無。新增註解記錄鎖定 dotenv 解析行為。",
+    "focused-round3.log 六項通過。以 PowerShell 7.6.7 執行目前版本的序列化和預覽，再透過鎖定 python-dotenv 1.1.1 的 load_dotenv 實測九組合成值。包含純反斜線、反斜線結尾、引號、空值、空白、井字和中文。所有值往返一致，下一個有引號的設定保持原值。",
+    "前一候選覆蓋未變的來源交易與信任路徑，相關測試 52 項通過、1 項略過。僅前一輪有問題的序列化與預覽在本輪改變，其他九個 feature 指紋均相同。"
+  ],
+  "limitations": [
+    "本機缺少 Windows PowerShell 5.1、SysWOW64、NTFS ACL、真實 Windows 排程及使用者端 MQTT 收訊驗證。排程復原使用 mock。"
+  ]
+}
