@@ -14,7 +14,7 @@
 
 ### Issue tracker
 
-Issues and specs are tracked in GitHub Issues (`KarlSideProjects/hwmonitor-mqtt`). See `docs/agents/issue-tracker.md`.
+Issues and specs are tracked in GitHub Issues (`KarlSideProjects/JWJhome-agent`). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

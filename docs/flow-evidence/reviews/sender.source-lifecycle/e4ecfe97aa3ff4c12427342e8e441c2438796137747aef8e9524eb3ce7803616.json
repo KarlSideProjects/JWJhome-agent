@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "e4ecfe97aa3ff4c12427342e8e441c2438796137747aef8e9524eb3ce7803616",
+  "reviewer": "Codex /root/review_sender_push",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "基準 HEAD 與 origin/master 均為 da011cdcf5b52a7febb964a6220fbcd65b39c950。工作樹完整差異符合 change.diff，逐項比對 packet 輸入版本及 explain，無範圍、映射或限制異動。",
+    "AGENTS.md 第 1–37 行及 docs/agents/issue-tracker.md 第 1–50 行。第 17 行 Issue 倉庫 KarlSideProjects/JWJhome-agent 與 origin 一致。docs/agents/delivery.md 第 1–59 行只改第 57 行保護查詢，docs/flow-manifest.json 第 973–977 行同步其摘要，無新增執行入口。",
+    "docs/flows/ 下 sender.source-lifecycle.mmd 第 1–64 行、sender.distribution.mmd 第 1–55 行、sender.pve-local.mmd 第 1–28 行。共用契約 contracts.md 第 1–17 行及 windows-docker-contract.md 第 1–9 行。來源安裝仍依固定提交與允許的封存根目錄處理。已對照 bootstrap-source.sh 第 137、142、169、172、175 行及 bootstrap-source.ps1 第 12、15、45、46 行。既有下載網址未動，Windows 保留或覆寫 MQTT、失敗先還原後重啟，以及 PVE 還原流程均未變。",
+    "Makefile 第 1–8 行與 .github/workflows/ci.yml 第 1–181 行。此工作樹提供的 focused.log 顯示 uv run --locked python -m pytest -q tests/test_flow_explain.py tests/test_flow_policy_scope.py tests/test_watch_checks.py 共 48 項通過，耗時 6.12 秒。現有 .venv 為 CPython 3.11。"
+  ],
+  "limitations": [
+    "僅複核文件差異及相依契約。測試紀錄未自行標示提交及直譯器，未另行執行產品或測試。完整 make check、證據匯入後的流程檢查及 CI 尚待執行。",
+    "未連網，保護設定只核對所附摘要列出的欄位。",
+    "基準來源安裝器仍使用舊倉庫網址，未驗證遠端轉址或實機安裝。"
+  ]
+}
