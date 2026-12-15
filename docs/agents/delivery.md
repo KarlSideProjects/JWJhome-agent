@@ -54,6 +54,6 @@ receipt 必須區分候選下載 fixture 與正式公開網址，並記錄來源
 代理審查證據由 flow checker 驗證，兩者不能互相冒充。
 
 管理設定以 [GitHub branch protection API](https://docs.github.com/en/rest/branches/branch-protection#update-branch-protection)
-套用，然後讀回 `/repos/KarlSideProjects/hwmonitor-mqtt/branches/master/protection`
+套用，然後讀回 `/repos/KarlSideProjects/JWJhome-agent/branches/master/protection`
 比對必要檢查及 `strict`、`enforce_admins` 等欄位。一般 CI 使用唯讀 token，
 不負責修改合併保護。設定檔存在本身不代表遠端已啟用。

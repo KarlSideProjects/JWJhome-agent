@@ -973,7 +973,7 @@
     {
       "path": "docs/agents/delivery.md",
       "kind": "file",
-      "md5": "e1847b9dc921d349aa6a2ebbde69e847"
+      "md5": "ec0b518494a8517d4791e27811c42480"
     },
     {
       "path": "docs/flows/development.delivery-baseline.md",
@@ -3811,6 +3811,76 @@
       "reviewer": "Codex /root/review (gpt-6.2-sol @medium)",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/90a5e749aa29916b6099ee43cd202180c7954df6767f9675e33c99875675e6aa.json"
+    },
+    {
+      "feature": "development.delivery",
+      "fingerprint": "70d94a5aab0078de6fc5d399302b3e5cac2907fa31e5b898fdcca4942c85415c",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/development.delivery/70d94a5aab0078de6fc5d399302b3e5cac2907fa31e5b898fdcca4942c85415c.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "5bb8dc0c80559cc971d0e4b2349fe7eda3b63cd4ff980fb1e749f01b3d7742b4",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/5bb8dc0c80559cc971d0e4b2349fe7eda3b63cd4ff980fb1e749f01b3d7742b4.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "a88f1b2163de0d31c107c05004f50a7eb0a90f87561ef1c4b38fbb91e8605bb5",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/a88f1b2163de0d31c107c05004f50a7eb0a90f87561ef1c4b38fbb91e8605bb5.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "56b1b2efa0b7710c3213e26a575511f4f4c7db0a169c64256e14ed7813d51904",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/56b1b2efa0b7710c3213e26a575511f4f4c7db0a169c64256e14ed7813d51904.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "73e3ba666e01f369dc584cdb60604bd59ff4568bb47c38fd46f65f0f5c3c768c",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/73e3ba666e01f369dc584cdb60604bd59ff4568bb47c38fd46f65f0f5c3c768c.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "b17239878a01684979bc1aa68c2a0bae804bfac500c9e619d004e62e6ca7c9fe",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/b17239878a01684979bc1aa68c2a0bae804bfac500c9e619d004e62e6ca7c9fe.json"
+    },
+    {
+      "feature": "sender.release-inspection",
+      "fingerprint": "32cbc803d20c5f25aa3d5300ba8b69a42119e80bdad3d0b84170ca89a623b75a",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-inspection/32cbc803d20c5f25aa3d5300ba8b69a42119e80bdad3d0b84170ca89a623b75a.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "931ff75c0c55faf609af826a533abbc5c7b5253545e05a139d1a7294bf206e47",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/931ff75c0c55faf609af826a533abbc5c7b5253545e05a139d1a7294bf206e47.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "c5e1c72638bc565df0a9c2d939bccde40610aab5328310d202ecd4cb1fe3cd0f",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/c5e1c72638bc565df0a9c2d939bccde40610aab5328310d202ecd4cb1fe3cd0f.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "e4ecfe97aa3ff4c12427342e8e441c2438796137747aef8e9524eb3ce7803616",
+      "reviewer": "Codex /root/review_sender_push",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e4ecfe97aa3ff4c12427342e8e441c2438796137747aef8e9524eb3ce7803616.json"
     }
   ],
   "policy_inputs": [
