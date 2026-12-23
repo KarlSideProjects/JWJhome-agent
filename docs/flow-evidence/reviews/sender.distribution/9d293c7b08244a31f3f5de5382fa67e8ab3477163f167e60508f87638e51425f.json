@@ -1,0 +1,20 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "9d293c7b08244a31f3f5de5382fa67e8ab3477163f167e60508f87638e51425f",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 1459d75f9d54ff62da0bf70bdfbdc2b769ab1a7d；候選為提交前工作樹，程式與文件由 Codex Terra 撰寫，本審查者未撰寫。",
+    "讀過完整差異、對應流程圖與 docs/flows/contracts.md；流程圖描述的步驟沒有改變。",
+    "散布與安裝入口：安裝指令、bootstrap 與 rollback 皆未變；受影響輸入為 tests/test_windows_sender_profile.py。",
+    "GPU 使用率優先取 GPU Core（0 也有效），否則取最大的非記憶體負載；忽略無效值並限制 0 至 100。合成測試涵蓋讀值順序與多張 GPU。",
+    "README 兩行安裝指令與基準逐字相同；sender-release.yml 只有 workflow_dispatch 觸發並檢查建置與發布確認。",
+    "審查者自行執行 make check：888 passed, 18 skipped；git diff --check 通過。"
+  ],
+  "limitations": [
+    "審查者規劃了 README 內容並交由 Codex 撰寫。",
+    "尚無 AMD 實機感測器傾印，GPU Core 選取僅以合成資料驗證。",
+    "未在 Windows 實機重跑安裝。"
+  ]
+}

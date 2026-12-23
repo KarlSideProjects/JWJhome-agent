@@ -203,7 +203,7 @@
     {
       "path": "README.md",
       "kind": "file",
-      "md5": "7cb94075d76e57a154d56d48effe6281"
+      "md5": "b2851256699d344177a839578208fe35"
     },
     {
       "path": "LICENSE",
@@ -703,7 +703,7 @@
     {
       "path": "tests/test_windows_sender_profile.py",
       "kind": "file",
-      "md5": "145180ca840574b28bed60f503a08953"
+      "md5": "4c428daae8807e5a1c117d92b0e1a8fb"
     },
     {
       "path": "tests/fixtures/release-notices/linux-x64-runtime-bundle-1d162.txt",
@@ -793,7 +793,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_windows.py",
       "kind": "file",
-      "md5": "6a3756f7bdf429ceda132d9860344715"
+      "md5": "5538159c9fca27ad2bc5c5a6e4b44f79"
     },
     {
       "path": "tests/test_pve_acceptance.py",
@@ -3881,6 +3881,34 @@
       "reviewer": "Codex /root/review_sender_push",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e4ecfe97aa3ff4c12427342e8e441c2438796137747aef8e9524eb3ce7803616.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "e6d477225aaf97b9b28644cc1b4cd5868fc78b5bc04ad73beb8da2c949bd4321",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/e6d477225aaf97b9b28644cc1b4cd5868fc78b5bc04ad73beb8da2c949bd4321.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "9d293c7b08244a31f3f5de5382fa67e8ab3477163f167e60508f87638e51425f",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/9d293c7b08244a31f3f5de5382fa67e8ab3477163f167e60508f87638e51425f.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "686e82192d040a6b4107179aa01b384d74f0b2986592241a39000b174856daca",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/686e82192d040a6b4107179aa01b384d74f0b2986592241a39000b174856daca.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "287856737c06bca3cae7eb08a2c95bdcc2e1795177200bb714fefb1b8657b43e",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/287856737c06bca3cae7eb08a2c95bdcc2e1795177200bb714fefb1b8657b43e.json"
     }
   ],
   "policy_inputs": [

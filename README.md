@@ -10,7 +10,7 @@
 
 保留現有原始碼開發及安裝。只有使用者明確要求才發起編譯或封裝，正式公開發布需另行明確批准。不得自行設定 Windows、Linux／PVE 或 ARM 設備每次推送自動部署。
 
-目前已發布的 master 推送工作流程尚未符合此政策，見 [#24](https://github.com/KarlSideProjects/JWJhome-agent/issues/24)。修正合併前，master 推送可能觸發編譯與發布。
+編譯與發布工作流程只能手動觸發，並需分別確認；推送或合併到 `master` 不會自動編譯、發布或更新已安裝的電腦。
 
 ## 安裝入口
 
@@ -24,13 +24,42 @@ Windows 的 full 模式會透過 Docker CLI 監控目前 Docker context 的容�
 
 首次安裝會詢問 MQTT 設定，既有設定會保留。PVE 使用原生 systemd 服務；Windows 使用開機排程。完整限制見 [安裝與維護](docs/deployment/installation.md)。
 
-Windows 開啟「系統管理員」PowerShell（Windows 11 按 `Win + X` 選「終端機 (系統管理員)」，Windows 10 選「Windows PowerShell (系統管理員)」，或在開始功能表選 **Windows PowerShell**「以系統管理員身分執行」，避免選 `Windows PowerShell (x86)`；若誤開 32 位元視窗，安裝器也會自動切換到 64 位元 PowerShell），貼上這一行完成安裝：
+### Windows 安裝與更新
+
+首次安裝和更新都用同一行指令：
+
+1. 開啟「系統管理員」PowerShell：Windows 11 按 `Win + X` 選「終端機 (系統管理員)」，Windows 10 選「Windows PowerShell (系統管理員)」。
+2. 貼上這一行：
+
+   ```powershell
+   & ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/KarlSideProjects/JWJhome-agent/master/bootstrap-source.ps1' -ErrorAction Stop).Content))
+   ```
+
+3. 首次安裝時輸入 MQTT 設定。更新時若詢問 `Overwrite MQTT settings? [y/N]`，直接按 Enter 沿用原設定。
+4. 最後出現 `Sender source <commit> installed and started from C:\ProgramData\hwmonitor-mqtt.` 就完成了。
+
+更新會短暫停止採集，完成後自動恢復；安裝失敗時會嘗試還原舊版。若誤開 32 位元 PowerShell，安裝器會自動切換到 64 位元。
+
+確認已安裝的版本與排程狀態：
 
 ```powershell
-& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/KarlSideProjects/JWJhome-agent/master/bootstrap-source.ps1' -ErrorAction Stop).Content))
+Get-Content "$env:ProgramData\hwmonitor-mqtt\.hwmonitor-mqtt-bootstrap"
+Get-ScheduledTask -TaskName HWMonitorMQTTSender
 ```
 
-Linux／PVE 在 Shell 貼上一行；非 root 使用者會透過 `sudo` 執行：
+溫度或 GPU 數字不正常時，在系統管理員 PowerShell 匯出感測器資料：
+
+```powershell
+Push-Location "$env:ProgramData\hwmonitor-mqtt"
+.\.venv\Scripts\python.exe -m hwmonitor_mqtt.agents.agent_sender_windows --dump-sensors > "$env:USERPROFILE\sensors.json"
+Pop-Location
+```
+
+檔案會存在使用者資料夾的 `sensors.json`，內含電腦名稱與硬體感測器名稱，公開分享前請先檢查。
+
+### Linux／PVE 安裝與更新
+
+首次安裝和更新都在 Shell 貼上同一行；非 root 使用者會透過 `sudo` 執行：
 
 ```bash
 (f=$(mktemp) && trap 'rm -f "$f"' EXIT && curl -fsSL 'https://raw.githubusercontent.com/KarlSideProjects/JWJhome-agent/master/bootstrap-source.sh' -o "$f" && if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)

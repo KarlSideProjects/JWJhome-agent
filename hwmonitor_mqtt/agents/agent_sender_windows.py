@@ -705,6 +705,7 @@ def process_lhm_sensors(sensors: List[Any], cpu_seed: Optional[Dict[str, Any]] =
     cpu_temps: List[Dict[str, Any]] = []
     storage_temps: Dict[str, List[Dict[str, Any]]] = {}
     gpu_map: Dict[str, Dict[str, Any]] = {}
+    gpu_core_loads: Dict[str, float] = {}
 
     for sensor in sensors:
         sensor_type = str(getattr(sensor, "SensorType", ""))
@@ -748,9 +749,12 @@ def process_lhm_sensors(sensors: List[Any], cpu_seed: Optional[Dict[str, Any]] =
             gpu = _ensure_gpu_record(gpu_map, gpu_key)
 
             if sensor_type == "Load":
-                usage = _safe_float(value)
-                if usage > gpu["usage_percent"]:
-                    gpu["usage_percent"] = usage
+                usage = _safe_float(value, float("nan"))
+                if usage == usage and abs(usage) != float("inf"):
+                    if name == "GPU Core":
+                        gpu_core_loads[gpu_key] = usage
+                    elif "memory" not in lname and usage > gpu["usage_percent"]:
+                        gpu["usage_percent"] = usage
             elif sensor_type == "Temperature":
                 temp = round(_safe_float(value), 1)
                 gpu["_temps"].append({"label": name, "current": temp})
@@ -800,7 +804,7 @@ def process_lhm_sensors(sensors: List[Any], cpu_seed: Optional[Dict[str, Any]] =
         mem_total = _safe_float(gpu.get("memory_total_mb"))
         mem_used = _safe_float(gpu.get("memory_used_mb"))
         gpu["memory_percent"] = round(mem_used / mem_total * 100.0, 1) if mem_total > 0 else 0.0
-        gpu["usage_percent"] = round(_safe_float(gpu.get("usage_percent")), 1)
+        gpu["usage_percent"] = round(max(0.0, min(100.0, gpu_core_loads.get(key, gpu["usage_percent"]))), 1)
 
         temps = gpu.pop("_temps", [])
         gpu["temperatures"] = sorted(temps, key=lambda t: t.get("label", ""))

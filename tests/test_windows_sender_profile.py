@@ -677,3 +677,27 @@ def test_windows_docker_only_in_full_payload():
     module.metrics["docker"] = snapshot
     assert module.build_full_payload(now_ts=1)["docker"] == snapshot
     assert "docker" not in module.build_esp_payload(now_ts=1)
+
+
+def test_gpu_load_selection_synthetic():
+    from types import SimpleNamespace
+
+    module = _import_agent_sender_windows()
+    # Synthetic sensor readings; not a hardware dump.
+    def sensor(name, value, parent='/gpu-amd/0'):
+        return SimpleNamespace(SensorType='Load', Name=name, Value=value, Parent=parent)
+
+    def usages(sensors):
+        return [gpu['usage_percent'] for gpu in module.process_lhm_sensors(sensors, {})['gpus']]
+
+    for readings, expected in [
+        ([sensor('GPU Core', 30), sensor('D3D Compute', 238)], 30),
+        ([sensor('GPU Core', 0), sensor('D3D Compute', 50)], 0),
+        ([sensor('D3D Compute', 238)], 100),
+        ([sensor('D3D Compute', 40), sensor('GPU Memory', 90)], 40),
+        ([sensor('GPU Core', float('nan')), sensor('D3D Compute', 40)], 40),
+        ([sensor('GPU Core', 'bad'), sensor('D3D Compute', 40)], 40),
+    ]:
+        assert usages(readings) == [expected]
+        assert usages(list(reversed(readings))) == [expected]
+    assert usages([sensor('GPU Core', 30), sensor('D3D Compute', 238, '/gpu-amd/1')]) == [30, 100]
