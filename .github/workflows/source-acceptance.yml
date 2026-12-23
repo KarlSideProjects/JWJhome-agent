@@ -52,6 +52,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes qemu-system-x86 qemu-system-arm qemu-utils qemu-efi-aarch64 cloud-image-utils openssh-client
+          # The runner user cannot open /dev/kvm by default; without it x64 guests fall back to slow emulation.
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Download checksum-bound cloud image
         shell: bash
         run: |

@@ -507,3 +507,17 @@ def test_source_native_dry_run_uses_local_readiness(monkeypatch, capsys):
     monkeypatch.setattr(pve, 'local_readiness', lambda config: None)
     assert install.main(['--dry-run']) == 0
     assert json.loads(capsys.readouterr().out)['ready'] is True
+
+
+def test_slow_pveversion_is_detected(monkeypatch, tmp_path):
+    def run(command, **kwargs):
+        if command[0] == "pveversion":
+            if kwargs["timeout"] < 10:
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            return subprocess.CompletedProcess(command, 0, "pve-manager/8.4-1", "")
+        if command[0] == "dpkg-query":
+            return subprocess.CompletedProcess(command, 0, "install ok installed", "")
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert detect_target(system="Linux", release_path=tmp_path / "missing", environ={}, exists=lambda path: False).system == "pve"

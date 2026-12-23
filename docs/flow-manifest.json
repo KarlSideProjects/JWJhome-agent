@@ -605,7 +605,7 @@
     {
       "path": "hwmonitor_mqtt/platforms/detect.py",
       "kind": "file",
-      "md5": "b4f68e6286adf057b137f675392a9e21"
+      "md5": "83ad2a761ea3611384981575624dd0d6"
     },
     {
       "path": "hwmonitor_mqtt/platforms/dispatch.py",
@@ -630,7 +630,7 @@
     {
       "path": "tests/test_platform_detection.py",
       "kind": "file",
-      "md5": "4c9bd346784a782c47cde4944e9debad"
+      "md5": "0feed9b3b6de9fe19725e400d9a800b6"
     },
     {
       "path": "tests/test_pve_sender.py",
@@ -1000,12 +1000,12 @@
     {
       "path": "tests/test_source_acceptance.py",
       "kind": "file",
-      "md5": "545dd4bb58f6c3792ac3b7beb18cf881"
+      "md5": "a9dc75d8f067a0d2325dd9c062b80ef4"
     },
     {
       "path": ".github/workflows/source-acceptance.yml",
       "kind": "file",
-      "md5": "e50c07a7fb2dae70c67db8b36a2829cd"
+      "md5": "9896f571052697131949963c70d23b80"
     },
     {
       "path": "scripts/release-tests/cloud-images.json",

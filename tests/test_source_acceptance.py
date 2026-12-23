@@ -274,3 +274,10 @@ def test_guest_error_trap_preserves_status_and_last_line(tmp_path, platform):
     assert result.returncode == 1
     assert result.stderr.splitlines()[-1].endswith('status=1')
     assert ('journal-diagnostic' in result.stderr) == (platform == 'pve')
+
+
+def test_vm_workflow_enables_kvm_before_acceptance():
+    workflow = (ROOT / ".github/workflows/source-acceptance.yml").read_text()
+    prerequisites = workflow.split("- name: Install full VM prerequisites", 1)[1].split("- name:", 1)[0]
+    assert "if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi" in prerequisites
+    assert workflow.index(prerequisites) < workflow.index("python3 scripts/release-tests/source_acceptance.py")
