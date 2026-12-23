@@ -1,0 +1,19 @@
+{
+  "feature": "sender.license",
+  "fingerprint": "74e94ca380b7076b7780cefad21a18af9cdd36f435afa62e942a7e9292bcca50",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 87b205bc6b190001aafe073987c6befb01226cdd；由 Codex Terra 撰寫，本審查者未撰寫。",
+    "間接受影響：檢查器屬於全域政策輸入，改動後所有流程指紋失效；此流程的映射與步驟未變。",
+    "讀過完整差異：policy() 只略過已登記的字面路徑；萬用字元、未登記項目與 exclude 仍在全域指紋。",
+    "核對 load()：每個 source 都必須有 mapping，否則拒絕；因此新增、移除或修改已登記檔案一定改變所屬流程的指紋。",
+    "以 fa754fe 到 87b205b（PR #53）重演：受影響流程由十項變為 distribution、compiled-lifecycle、source-lifecycle 三項。",
+    "新測試在舊檢查器有兩項失敗；審查者自行執行 make check：896 passed, 18 skipped。"
+  ],
+  "limitations": [
+    "未變流程沿用既有審查，本次未重新完整讀取其來源。",
+    "只從 include 拿掉仍登記的檔案不會觸發重審；該檔內容仍受所屬流程指紋約束。"
+  ]
+}
