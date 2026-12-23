@@ -30,6 +30,12 @@ docker compose logs -f sys_agent
 
 公開版本的安裝與更新步驟見 [Windows sender 安裝方式](../deployment/installation.md#windows-sender-安裝與注意事項)。保留 `C:\ProgramData\hwmonitor-mqtt` 中的既有設定；不要為更新而刪除該目錄。
 
+## Windows GPU 使用率超過 100%
+
+舊版會取所有 GPU 負載感測器的最大值，部分 AMD 感測器會超過 100%。新版優先使用 `GPU Core`，沒有時才取其他非記憶體負載的最大值，並限制在 0～100%。請依 [README 的 Windows 更新步驟](../../README.md#windows-安裝與更新) 更新。
+
+選取規則目前只以模擬資料測試，尚未用 AMD 實機的感測器傾印確認。更新後數字仍不合理時，請依 README 匯出感測器資料。
+
 ## Windows Sender 自動啟動 LibreHardwareMonitor 失敗
 
 只有 `LibreHardwareMonitorLib.dll` 無法載入時，sender 才會啟動 LHM 並等待舊版 WMI namespace。
