@@ -1,0 +1,77 @@
+{
+ "source": "AMD GPU on B660M, load sensors only (excerpt)",
+ "sensors": [
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D 3D",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Copy",
+   "Value": 5.389737606048584
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Compute 0",
+   "Value": 456.39715576171875
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Copy",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Timer 0",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Security 1",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Video JPEG 0",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "D3D Video Codec Engine",
+   "Value": 0.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "GPU Core",
+   "Value": 100.0
+  },
+  {
+   "Parent": "/gpu-amd/0",
+   "SensorType": "Load",
+   "Name": "GPU Memory",
+   "Value": 2.0
+  },
+  {
+   "Parent": "/gpu-intel-integrated/0",
+   "SensorType": "Load",
+   "Name": "D3D 3D",
+   "Value": 1.4198665618896484
+  },
+  {
+   "Parent": "/gpu-intel-integrated/0",
+   "SensorType": "Load",
+   "Name": "D3D Video Decode",
+   "Value": 0.0
+  }
+ ]
+}

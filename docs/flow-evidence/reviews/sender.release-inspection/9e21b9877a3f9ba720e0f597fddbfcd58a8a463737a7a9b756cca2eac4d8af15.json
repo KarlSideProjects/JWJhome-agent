@@ -1,0 +1,20 @@
+{
+  "feature": "sender.release-inspection",
+  "fingerprint": "9e21b9877a3f9ba720e0f597fddbfcd58a8a463737a7a9b756cca2eac4d8af15",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 fa754fe797c94d764a5522f15155857c0a6abb86；候選為提交前工作樹，由 Codex Terra 撰寫，本審查者未撰寫。",
+    "讀過完整差異：只有 fixture、一項測試、疑難排解一段文字與 manifest；正式程式沒有改動。",
+    "間接受影響：manifest 來源清單新增一個測試 fixture 使指紋改變；此流程的映射與步驟未變。",
+    "fixture 逐筆比對使用者在實機匯出的 GPU 負載表：AMD 十筆相符；Intel 只取兩筆，Parent 簡化以免公開硬體路徑。",
+    "測試驗證 GPU Core 100 時輸出 100，改為 80 時輸出 80，可排除只靠上限截斷。",
+    "審查者自行執行 make check：889 passed, 18 skipped；git diff --check 通過。"
+  ],
+  "limitations": [
+    "實機資料來自一台 AMD 顯卡，其他型號未驗證。",
+    "fixture 是負載感測器節錄，不含溫度與記憶體。",
+    "未變流程沿用既有審查，本次未重新完整讀取。"
+  ]
+}
