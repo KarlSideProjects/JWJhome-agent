@@ -774,7 +774,7 @@
     {
       "path": "scripts/release-tests/pve_provision.sh",
       "kind": "file",
-      "md5": "eff4af2022232ae073260d49256bc1f8"
+      "md5": "46c47010ac6ee678b717b08274f0d3cf"
     },
     {
       "path": "tests/windows_mqtt_observer.py",
@@ -999,12 +999,12 @@
     {
       "path": "tests/test_source_acceptance.py",
       "kind": "file",
-      "md5": "6b01490e0a9479f7fb391465818547f8"
+      "md5": "ce13d2b1910eb0f57442cfd8706f9be2"
     },
     {
       "path": ".github/workflows/source-acceptance.yml",
       "kind": "file",
-      "md5": "927c655055557811b46db183fa55c48d"
+      "md5": "e50c07a7fb2dae70c67db8b36a2829cd"
     },
     {
       "path": "scripts/release-tests/cloud-images.json",
@@ -1014,7 +1014,7 @@
     {
       "path": "scripts/release-tests/README.md",
       "kind": "file",
-      "md5": "0196a6a7102f0d115443d8877babc5ab"
+      "md5": "829d2fb06e15fd999ccffeaee0475b99"
     },
     {
       "path": "hwmonitor_mqtt/clients/pve_snapshot.py",

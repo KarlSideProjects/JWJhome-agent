@@ -206,3 +206,41 @@ def test_cloud_image_workflow_rejects_untrusted_urls_before_writing_env(tmp_path
     else:
         assert result.returncode != 0
         assert not env_file.exists()
+
+
+def test_pve_packages_remove_enterprise_source_before_update():
+    script = (HERE / 'pve_provision.sh').read_text().split('elif [ "$1" = packages ]; then', 1)[1]
+    install = script.index('apt-get install -y proxmox-ve')
+    remove = script.index('rm -f /etc/apt/sources.list.d/pve-enterprise.sources')
+    update = script.index('apt-get update', remove)
+    assert install < remove < update
+
+
+@pytest.mark.parametrize('existing', ['', '42'])
+def test_scheduled_failure_issue_script(tmp_path, existing):
+    import textwrap
+    workflow = (ROOT / '.github/workflows/source-acceptance.yml').read_text()
+    before, job = workflow.split('  report-failure:\n', 1)
+    assert 'issues: write' not in before
+    assert workflow.count('issues: write') == 1
+    assert "if: failure() && github.event_name == 'schedule'" in job
+    assert 'needs: source-vm' in job
+    script = textwrap.dedent(job.split('        run: |\n', 1)[1])
+    gh = tmp_path / 'gh'
+    gh.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\nif [ "$2" = list ]; then printf "%s\\n" "$EXISTING"; fi\n')
+    gh.chmod(0o755)
+    calls = tmp_path / 'calls'
+    env = {**os.environ, 'PATH': str(tmp_path) + os.pathsep + os.environ['PATH'],
+           'CALLS': str(calls), 'EXISTING': existing, 'TITLE': '每週來源安裝測試失敗',
+           'RUN_URL': 'https://example.test/run'}
+    subprocess.run(['bash', '-e', '-c', script], env=env, check=True)
+    lines = calls.read_text().splitlines()
+    assert lines[0].startswith('issue list ')
+    assert len(lines) == 2
+    if existing:
+        assert lines[1].startswith('issue comment 42 ')
+        assert 'https://example.test/run' in lines[1]
+    else:
+        assert lines[1].startswith('issue create ')
+        assert '--label needs-triage' in lines[1]
+        assert 'https://example.test/run' in lines[1]
