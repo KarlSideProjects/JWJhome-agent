@@ -87,3 +87,75 @@ def test_changing_comparison_base_still_invalidates_every_fingerprint(candidate)
     tree, loaded, _, before = candidate
     after = CHECKER.fingerprints(tree, loaded, 'b' * 40)
     assert all(before[feature] != after[feature] for feature in before)
+
+
+def changed(candidate, manifest, tree=None):
+    original_tree, _, base, before = candidate
+    sources = {item['path']: item for item in manifest['sources']}
+    features = {item['id']: item for item in manifest['features']}
+    after = CHECKER.fingerprints(tree or original_tree, (manifest, sources, features), base)
+    return {identity for identity in before if before[identity] != after[identity]}
+
+
+def test_registered_literal_only_invalidates_owner_and_dependents(candidate, monkeypatch):
+    from copy import deepcopy
+    tree, loaded, _, before = candidate
+    manifest = deepcopy(loaded[0])
+    feature = next(f for f in manifest['features'] if f['id'] == 'development.delivery')
+    path = 'new-registered-input.txt'
+    manifest['scope']['include'].append(path)
+    manifest['sources'].append({'path': path, 'kind': 'file'})
+    feature['mappings'].append({'path': path, 'node': feature['mappings'][0]['node']})
+    read = tree.read
+    monkeypatch.setattr(tree, 'read', lambda name: b'new' if name == path else read(name))
+    closures = CHECKER.closure({f['id']: f for f in manifest['features']})
+    expected = {identity for identity, dependencies in closures.items() if feature['id'] in dependencies}
+    assert expected != set(before)
+    assert changed(candidate, manifest) == expected
+
+
+def test_removing_registered_input_invalidates_owners(candidate):
+    from copy import deepcopy
+    manifest = deepcopy(candidate[1][0])
+    path = 'docs/agents/delivery.md'
+    owners = {f['id'] for f in manifest['features'] if any(m['path'] == path for m in f['mappings'])}
+    manifest['scope']['include'].remove(path)
+    manifest['sources'] = [s for s in manifest['sources'] if s['path'] != path]
+    for feature in manifest['features']:
+        feature['mappings'] = [m for m in feature['mappings'] if m['path'] != path]
+    assert owners <= changed(candidate, manifest)
+
+
+def test_removing_include_does_not_hide_registered_content(candidate, monkeypatch):
+    from copy import deepcopy
+    tree, loaded, _, _ = candidate
+    manifest = deepcopy(loaded[0])
+    path = 'docs/agents/delivery.md'
+    manifest['scope']['include'].remove(path)
+    assert changed(candidate, manifest) == set()
+    read = tree.read
+    monkeypatch.setattr(tree, 'read', lambda name: read(name) + b'changed' if name == path else read(name))
+    assert 'development.delivery' in changed(candidate, manifest)
+
+
+@pytest.mark.parametrize('kind', ['wildcard', 'unregistered', 'exclude'])
+def test_scope_policy_changes_invalidate_all(candidate, kind):
+    from copy import deepcopy
+    manifest = deepcopy(candidate[1][0])
+    if kind == 'exclude':
+        manifest['scope']['exclude']['new-exclusion'] = 'reason'
+    else:
+        manifest['scope']['include'].append('new-*' if kind == 'wildcard' else 'new-literal')
+    assert changed(candidate, manifest) == set(candidate[3])
+
+
+def test_load_rejects_unregistered_included_input(candidate, monkeypatch):
+    from copy import deepcopy
+    tree, loaded, _, _ = candidate
+    manifest = deepcopy(loaded[0])
+    manifest['scope']['include'].append('unregistered-input')
+    monkeypatch.setattr(tree, 'json', lambda path: manifest)
+    monkeypatch.setattr(tree, 'entries', {**tree.entries, 'unregistered-input': None})
+    monkeypatch.setattr(CHECKER, 'source_record', lambda tree, source: source)
+    with pytest.raises(CHECKER.Invalid, match='unregistered source inputs'):
+        CHECKER.load(tree, 'docs/flow-manifest.json', verify=True)

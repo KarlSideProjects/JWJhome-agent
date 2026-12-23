@@ -974,7 +974,7 @@
     {
       "path": "docs/agents/delivery.md",
       "kind": "file",
-      "md5": "ec0b518494a8517d4791e27811c42480"
+      "md5": "8ff6e3b74f41942198075ef11966da7f"
     },
     {
       "path": "docs/flows/development.delivery-baseline.md",
@@ -3997,6 +3997,76 @@
       "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/84f8be220c705e6d9b0c67c2834ed8705b44d6f812851892ebf414fbd81d9c6f.json"
+    },
+    {
+      "feature": "development.delivery",
+      "fingerprint": "226e83858f9c90026cd39970314e3fe665b307d3594e1d40eba50aa3dff29965",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/development.delivery/226e83858f9c90026cd39970314e3fe665b307d3594e1d40eba50aa3dff29965.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "7874dc461f69f7b0605fca571014bb705c9d615d5d0a35bf7cf6b62d497f4f32",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/7874dc461f69f7b0605fca571014bb705c9d615d5d0a35bf7cf6b62d497f4f32.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "475bc9a9a70c12d2a2df0ae9c0c93360fd8483978fe298b4efaa5dc7ec0174ba",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/475bc9a9a70c12d2a2df0ae9c0c93360fd8483978fe298b4efaa5dc7ec0174ba.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "8cf166115592ab0f64c3575c20e2f3a18f2569db79d144a1cf8fd7fec95bc641",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/8cf166115592ab0f64c3575c20e2f3a18f2569db79d144a1cf8fd7fec95bc641.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "74e94ca380b7076b7780cefad21a18af9cdd36f435afa62e942a7e9292bcca50",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/74e94ca380b7076b7780cefad21a18af9cdd36f435afa62e942a7e9292bcca50.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "1d0fab5460a5fd6a1cb2b94e315cbe383c84199ab598274cbdb0885a562858ee",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/1d0fab5460a5fd6a1cb2b94e315cbe383c84199ab598274cbdb0885a562858ee.json"
+    },
+    {
+      "feature": "sender.release-inspection",
+      "fingerprint": "56b91ac85929ac185a0bc1789d81097cc2305775fa0b73fc02b5ebefc2710ff4",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-inspection/56b91ac85929ac185a0bc1789d81097cc2305775fa0b73fc02b5ebefc2710ff4.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "3c9612a9fdc2c2720a43770c999110428521fa65afe994c077db842e8cb4fcdc",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/3c9612a9fdc2c2720a43770c999110428521fa65afe994c077db842e8cb4fcdc.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "5aa3ff97c5765345a750795b6bb25fefc9aa932a1b00fedf85cfded6b0d1763a",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/5aa3ff97c5765345a750795b6bb25fefc9aa932a1b00fedf85cfded6b0d1763a.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "0e1256dd42fbccaf591baa51cd403566c3e569926e6f0523fd10280474f4957f",
+      "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/0e1256dd42fbccaf591baa51cd403566c3e569926e6f0523fd10280474f4957f.json"
     }
   ],
   "policy_inputs": [
