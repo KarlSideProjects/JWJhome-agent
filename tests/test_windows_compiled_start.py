@@ -172,3 +172,9 @@ def test_windows_version_rejects_invalid_manifest(tmp_path):
     result = subprocess.run([sys.executable, str(entry), "--version"], cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(root)}, capture_output=True, text=True, timeout=10)
     assert result.returncode != 0
     assert "invalid" in result.stderr.lower()
+
+
+def test_source_uv_commands_exclude_dev_dependencies():
+    root = Path(__file__).resolve().parents[1] / "scripts/windows"
+    assert "& $ResolvedUvExe sync --no-dev --project $RootPath" in (root / "install_windows_sender_task.ps1").read_text()
+    assert "& $resolvedUvExe run --no-dev --project $ProjectRoot" in (root / "start_windows_sender.ps1").read_text()
