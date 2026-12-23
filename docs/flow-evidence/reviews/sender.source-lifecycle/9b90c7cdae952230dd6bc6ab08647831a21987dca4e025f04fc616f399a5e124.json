@@ -1,0 +1,21 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "9b90c7cdae952230dd6bc6ab08647831a21987dca4e025f04fc616f399a5e124",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 11a447273cc684ccce29c5fd007021b05bd571d4；由 Codex Terra 撰寫，本審查者未撰寫。",
+    "直接受影響：安裝器的 uv sync 與 UseUv 啟動路徑加 --no-dev；執行所需套件都在主要 dependencies，AtStartup 仍使用 venv 內的 Python。",
+    "讀過完整差異；正式 Python 程式沒有改動。uv.lock 只新增 execnet、pytest-xdist、ruff。",
+    "conftest 在每個測試後還原被替換的模組；原本會失敗的兩檔合跑，正反順序皆 24 passed。",
+    "審查者多次自行執行 make check：ruff 通過，897 passed, 18 skipped，約 17 至 22 秒；序列版為 896 passed, 18 skipped，差一項為新增測試。",
+    "暫時加入未定義名稱時 ruff 回報錯誤，移除後通過。",
+    "test_smart_collector 移除的是會被後者覆蓋的重複鍵，測試資料的實際值不變。"
+  ],
+  "limitations": [
+    "Windows 安裝器變更由 PR 的 Windows CI 實際執行，本機未在 Windows 執行。",
+    "ruff 只啟用明顯錯誤規則，未啟用未使用變數等規則。",
+    "未變流程沿用既有審查，未重新完整讀取其來源。"
+  ]
+}

@@ -69,7 +69,7 @@ def test_smartctl_open_failure_uses_pve_fallback_or_unavailable(monkeypatch):
 
     def run(args, **kwargs):
         if args[1] == "--scan": return Result({"devices": [{"name": "/dev/sda"}]})
-        return Result({"smartctl": {"exit_status": 2}, "device": {"protocol": "ATA"},
+        return Result({"device": {"protocol": "ATA"},
                        "smartctl": {"exit_status": 2, "messages": [{"string": "Permission denied"}]}})
 
     monkeypatch.setattr("hwmonitor_mqtt.collectors.smart.shutil.which", lambda _: "/usr/sbin/smartctl")
