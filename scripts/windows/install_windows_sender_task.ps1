@@ -117,7 +117,7 @@ function Ensure-ProjectDependencies {
     $env:UV_PYTHON_INSTALL_DIR = $PythonDir
 
     Write-Output "Running uv sync in project root..."
-    & $ResolvedUvExe sync --project $RootPath
+    & $ResolvedUvExe sync --no-dev --project $RootPath
     if ($LASTEXITCODE -ne 0) {
         throw "uv sync failed with exit code $LASTEXITCODE"
     }

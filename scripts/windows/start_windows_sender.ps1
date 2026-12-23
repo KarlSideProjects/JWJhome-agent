@@ -70,7 +70,7 @@ if ($UseUv) {
     $env:UV_CACHE_DIR = $UvCacheDir
     $env:UV_PYTHON_INSTALL_DIR = $UvPythonInstallDir
 
-    & $resolvedUvExe run --project $ProjectRoot python -m hwmonitor_mqtt.agents.agent_sender_windows
+    & $resolvedUvExe run --no-dev --project $ProjectRoot python -m hwmonitor_mqtt.agents.agent_sender_windows
     exit $LASTEXITCODE
 }
 

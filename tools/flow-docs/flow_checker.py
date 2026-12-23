@@ -325,7 +325,12 @@ def policy_hashes(record, tree):
 
 
 def policy(manifest, tree):
-    return {'scope': manifest['scope'], 'limits': manifest.get('limits', {}), 'hash_adapters': ADAPTER_IDS,
+    sources = {source['path'] for source in manifest['sources']}
+    # Registered literal paths are already bound by their owning feature's mapping.
+    scope = {'include': [path for path in manifest['scope']['include']
+                         if any(char in path for char in '*?[') or path not in sources],
+             'exclude': manifest['scope']['exclude']}
+    return {'scope': scope, 'limits': manifest.get('limits', {}), 'hash_adapters': ADAPTER_IDS,
             'policy_inputs': policy_hashes(manifest, tree)}
 
 
