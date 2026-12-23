@@ -30,7 +30,7 @@ manual dispatch on GitHub-hosted runners. The committed `cloud-images.json` owns
 dated Debian image URLs and SHA-512 values. Update them together after comparing
 the official Debian checksum list; preserve dated inputs for reproducibility.
 Only the small receipt and sanitized log are uploaded. A failed preflight produces
-a failed receipt instead of a skipped success.
+a failed receipt instead of a skipped success. Scheduled failures open or update the same issue.
 
 ## Compiled Linux releases
 

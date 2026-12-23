@@ -52,6 +52,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes qemu-system-x86 qemu-system-arm qemu-utils qemu-efi-aarch64 cloud-image-utils openssh-client
+          # The runner user cannot open /dev/kvm by default; without it x64 guests fall back to slow emulation.
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Download checksum-bound cloud image
         shell: bash
         run: |
@@ -85,3 +87,26 @@ jobs:
             ${{ env.ACCEPTANCE_OUTPUT }}/run.log
           if-no-files-found: error
           retention-days: 7
+
+  report-failure:
+    name: Report scheduled failure
+    needs: source-vm
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: 每週來源安裝測試失敗
+    steps:
+      - name: Open or update the failure issue
+        shell: bash
+        run: |
+          number=$(gh issue list --state open --limit 1000 --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "又失敗了：$RUN_URL"
+          else
+            gh issue create --title "$TITLE" --label needs-triage --body "排程測試失敗：$RUN_URL"
+          fi

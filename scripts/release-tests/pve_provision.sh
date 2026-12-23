@@ -21,6 +21,9 @@ elif [ "$1" = packages ]; then
   uname -r | grep -q pve
   printf 'postfix postfix/mailname string pve-sandbox.local\npostfix postfix/main_mailer_type select Local only\n' | debconf-set-selections
   apt-get install -y proxmox-ve postfix open-iscsi chrony smartmontools mosquitto mosquitto-clients jq
+  # proxmox-ve adds the subscription-only repository; without a subscription apt-get update gets 401.
+  rm -f /etc/apt/sources.list.d/pve-enterprise.sources
+  apt-get update
   mkdir -p /etc/systemd/resolved.conf.d
   printf '[Resolve]\nDomains=local\n' > /etc/systemd/resolved.conf.d/pve-test.conf
   systemctl restart systemd-resolved

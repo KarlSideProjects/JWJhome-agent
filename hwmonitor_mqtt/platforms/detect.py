@@ -22,7 +22,8 @@ class Target:
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=3, check=False)
+        # pveversion can exceed 3 seconds on slow or newly booted hosts.
+        return subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return subprocess.CompletedProcess(command, 1, "", "")
 

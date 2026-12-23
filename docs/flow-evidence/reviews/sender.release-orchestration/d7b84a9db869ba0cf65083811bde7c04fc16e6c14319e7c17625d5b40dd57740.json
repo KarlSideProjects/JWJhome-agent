@@ -1,0 +1,17 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "d7b84a9db869ba0cf65083811bde7c04fc16e6c14319e7c17625d5b40dd57740",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 ea4dcdf35c6a1b815b53033da44ffaade25b17f3；由 Codex Terra 撰寫，本審查者未撰寫。",
+    "偵測逾時由 3 秒改為 15 秒，只影響等待上限；判定條件（pve-manager 已安裝且 pveversion 格式正確）與此流程的節點、分支不變，流程圖仍正確。",
+    "完整閱讀差異；make check 905 passed、18 skipped。",
+    "VM 測試 run 51297975551（來源 d3691534）：PVE 與 linux-x64 的首次安裝、重裝、設定保留與 MQTT 均通過。",
+    "對照 run 51297998298（來源 b1eeca32，偵測仍為 3 秒）啟用 KVM 後 PVE 也通過，佐證先前失敗來自執行速度。"
+  ],
+  "limitations": [
+    "排程失敗開 Issue 只以假的 gh 執行驗證，未在 GitHub 上真的觸發。"
+  ]
+}

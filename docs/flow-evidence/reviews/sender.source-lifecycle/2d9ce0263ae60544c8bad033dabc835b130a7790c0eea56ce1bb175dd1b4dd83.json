@@ -1,0 +1,17 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "2d9ce0263ae60544c8bad033dabc835b130a7790c0eea56ce1bb175dd1b4dd83",
+  "reviewer": "orca-coordinator/claude-opus (非作者)",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "比較基準 ea4dcdf35c6a1b815b53033da44ffaade25b17f3；由 Codex Terra 撰寫，本審查者未撰寫。",
+    "核對來源安裝 VM 測試：移除訂閱來源、啟用 KVM、失敗時輸出遮罩後的安裝尾端；流程圖已補上失敗通報。bootstrap 的 PVE 判定條件不變，僅等待上限由 3 秒改為 15 秒。",
+    "完整閱讀差異；make check 905 passed、18 skipped。",
+    "VM 測試 run 51297975551（來源 d3691534）：PVE 與 linux-x64 的首次安裝、重裝、設定保留與 MQTT 均通過。",
+    "對照 run 51297998298（來源 b1eeca32，偵測仍為 3 秒）啟用 KVM 後 PVE 也通過，佐證先前失敗來自執行速度。"
+  ],
+  "limitations": [
+    "排程失敗開 Issue 只以假的 gh 執行驗證，未在 GitHub 上真的觸發。"
+  ]
+}

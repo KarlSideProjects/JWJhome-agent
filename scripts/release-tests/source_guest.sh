@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-trap 'status=$?; echo "source acceptance failed: line=$LINENO status=$status" >&2; exit "$status"' ERR
+trap 'status=$?; if [ "${platform:-}" = pve ]; then for log in /opt/hwmonitor-mqtt-pve/.source-pve-failure-*.log; do [ ! -f "$log" ] || tail -n 200 "$log" >&2 || true; done; journalctl --no-pager -n 100 -u hwmonitor-mqtt-pve -u hwmonitor-mqtt-pve-snapshot >&2 || true; fi; echo "source acceptance failed: line=$LINENO status=$status" >&2; exit "$status"' ERR
 umask 077
 cd /home/debian/source-fixture
 # The marker is supplied by our cloud-init seed, never by an existing host.

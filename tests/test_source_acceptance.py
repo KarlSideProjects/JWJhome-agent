@@ -68,7 +68,7 @@ def test_download_fixture_binds_candidate_requests_and_original_one_line_command
 def test_prompt_fixture_handles_real_tty_getpass_and_discards_secrets(capfd):
     command = [sys.executable, '-c', "import getpass; assert input('MQTT broker host: ') == '127.0.0.1'; assert input('MQTT broker port [1883]: ') == '1883'; assert input('MQTT username: ') == 'acceptance'; assert getpass.getpass('MQTT password: ') == 'private-secret'"]
     fixture.prompt(command, 'private-secret', timeout=5)
-    assert 'private-secret' not in ''.join(capfd.readouterr())
+    assert capfd.readouterr() == ('', '')
     with pytest.raises(RuntimeError, match='failed'):
         fixture.prompt([sys.executable, '-c', 'raise SystemExit(2)'], 'secret', first=False, timeout=5)
     with pytest.raises(TimeoutError):
@@ -206,3 +206,78 @@ def test_cloud_image_workflow_rejects_untrusted_urls_before_writing_env(tmp_path
     else:
         assert result.returncode != 0
         assert not env_file.exists()
+
+
+def test_pve_packages_remove_enterprise_source_before_update():
+    script = (HERE / 'pve_provision.sh').read_text().split('elif [ "$1" = packages ]; then', 1)[1]
+    install = script.index('apt-get install -y proxmox-ve')
+    remove = script.index('rm -f /etc/apt/sources.list.d/pve-enterprise.sources')
+    update = script.index('apt-get update', remove)
+    assert install < remove < update
+
+
+@pytest.mark.parametrize('existing', ['', '42'])
+def test_scheduled_failure_issue_script(tmp_path, existing):
+    import textwrap
+    workflow = (ROOT / '.github/workflows/source-acceptance.yml').read_text()
+    before, job = workflow.split('  report-failure:\n', 1)
+    assert 'issues: write' not in before
+    assert workflow.count('issues: write') == 1
+    assert "if: failure() && github.event_name == 'schedule'" in job
+    assert 'needs: source-vm' in job
+    script = textwrap.dedent(job.split('        run: |\n', 1)[1])
+    gh = tmp_path / 'gh'
+    gh.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\nif [ "$2" = list ]; then printf "%s\\n" "$EXISTING"; fi\n')
+    gh.chmod(0o755)
+    calls = tmp_path / 'calls'
+    env = {**os.environ, 'PATH': str(tmp_path) + os.pathsep + os.environ['PATH'],
+           'CALLS': str(calls), 'EXISTING': existing, 'TITLE': '每週來源安裝測試失敗',
+           'RUN_URL': 'https://example.test/run'}
+    subprocess.run(['bash', '-e', '-c', script], env=env, check=True)
+    lines = calls.read_text().splitlines()
+    assert lines[0].startswith('issue list ')
+    assert len(lines) == 2
+    if existing:
+        assert lines[1].startswith('issue comment 42 ')
+        assert 'https://example.test/run' in lines[1]
+    else:
+        assert lines[1].startswith('issue create ')
+        assert '--label needs-triage' in lines[1]
+        assert 'https://example.test/run' in lines[1]
+
+
+def test_failure_output_redacts_password_and_truncated_line(capfd):
+    password = 'unique-secret-value'
+    command = [sys.executable, '-c', f"print('diagnostic {password}'); raise SystemExit(1)"]
+    with pytest.raises(RuntimeError, match=r'exit 1, prompts 0/0'):
+        fixture.prompt(command, password, first=False, timeout=5)
+    output = capfd.readouterr().err
+    assert 'diagnostic [REDACTED]' in output and password not in output
+    command = [sys.executable, '-c', f"import sys; sys.stdout.write('x' * 100 + '{password}' + 'y' * 65530 + '\\nend\\n'); sys.exit(1)"]
+    with pytest.raises(RuntimeError):
+        fixture.prompt(command, password, first=False, timeout=5)
+    output = capfd.readouterr().err
+    assert 'secret' not in output and 'end' in output
+
+
+@pytest.mark.parametrize('platform', ['', 'pve'])
+def test_guest_error_trap_preserves_status_and_last_line(tmp_path, platform):
+    guest = (HERE / 'source_guest.sh').read_text()
+    trap = next(line for line in guest.splitlines() if line.startswith('trap '))
+    journal = tmp_path / 'journalctl'
+    journal.write_text('#!/bin/sh\necho journal-diagnostic >&2\nexit 1\n')
+    journal.chmod(0o755)
+    setup = f'platform={platform}\n' if platform else ''
+    result = subprocess.run(['bash', '-c', 'set -euo pipefail\n' + trap + '\n' + setup + 'false'],
+                            capture_output=True, text=True,
+                            env={**os.environ, 'PATH': str(tmp_path) + os.pathsep + os.environ['PATH']})
+    assert result.returncode == 1
+    assert result.stderr.splitlines()[-1].endswith('status=1')
+    assert ('journal-diagnostic' in result.stderr) == (platform == 'pve')
+
+
+def test_vm_workflow_enables_kvm_before_acceptance():
+    workflow = (ROOT / ".github/workflows/source-acceptance.yml").read_text()
+    prerequisites = workflow.split("- name: Install full VM prerequisites", 1)[1].split("- name:", 1)[0]
+    assert "if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi" in prerequisites
+    assert workflow.index(prerequisites) < workflow.index("python3 scripts/release-tests/source_acceptance.py")

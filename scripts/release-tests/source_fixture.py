@@ -59,6 +59,8 @@ def prompt(command, password, first=True, timeout=7200):
                (b'MQTT password: ', password.encode())] if first else []
     seen = 0
     buffer = b''
+    tail = b''
+    truncated = False
     deadline = time.monotonic() + timeout
     try:
         while time.monotonic() < deadline:
@@ -70,7 +72,11 @@ def prompt(command, password, first=True, timeout=7200):
                     break
                 if not data:
                     break
-                # Deliberately discard terminal output; it may echo credentials.
+                # Print the redacted terminal tail only on failure.
+                tail += data
+                if len(tail) > 65536:
+                    tail = tail[-65536:]
+                    truncated = True
                 buffer = (buffer + data)[-4096:]
                 if seen < len(replies) and replies[seen][0] in buffer:
                     os.write(fd, replies[seen][1] + b'\n')
@@ -80,7 +86,15 @@ def prompt(command, password, first=True, timeout=7200):
             raise TimeoutError('source installation timed out')
         _, status = os.waitpid(pid, 0)
         if status or seen != len(replies):
-            raise RuntimeError('source bootstrap failed or did not consume expected prompts')
+            raise RuntimeError(f'source bootstrap failed (exit {os.waitstatus_to_exitcode(status)}, prompts {seen}/{len(replies)})')
+    except (TimeoutError, RuntimeError):
+        if truncated:
+            tail = tail.partition(b'\n')[2]
+        if password:
+            tail = tail.replace(password.encode(), b'[REDACTED]')
+        sys.stderr.buffer.write(tail)
+        sys.stderr.buffer.flush()
+        raise
     finally:
         os.close(fd)
         try:
