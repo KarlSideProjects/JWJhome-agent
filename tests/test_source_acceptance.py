@@ -68,7 +68,7 @@ def test_download_fixture_binds_candidate_requests_and_original_one_line_command
 def test_prompt_fixture_handles_real_tty_getpass_and_discards_secrets(capfd):
     command = [sys.executable, '-c', "import getpass; assert input('MQTT broker host: ') == '127.0.0.1'; assert input('MQTT broker port [1883]: ') == '1883'; assert input('MQTT username: ') == 'acceptance'; assert getpass.getpass('MQTT password: ') == 'private-secret'"]
     fixture.prompt(command, 'private-secret', timeout=5)
-    assert 'private-secret' not in ''.join(capfd.readouterr())
+    assert capfd.readouterr() == ('', '')
     with pytest.raises(RuntimeError, match='failed'):
         fixture.prompt([sys.executable, '-c', 'raise SystemExit(2)'], 'secret', first=False, timeout=5)
     with pytest.raises(TimeoutError):
@@ -244,3 +244,33 @@ def test_scheduled_failure_issue_script(tmp_path, existing):
         assert lines[1].startswith('issue create ')
         assert '--label needs-triage' in lines[1]
         assert 'https://example.test/run' in lines[1]
+
+
+def test_failure_output_redacts_password_and_truncated_line(capfd):
+    password = 'unique-secret-value'
+    command = [sys.executable, '-c', f"print('diagnostic {password}'); raise SystemExit(1)"]
+    with pytest.raises(RuntimeError, match=r'exit 1, prompts 0/0'):
+        fixture.prompt(command, password, first=False, timeout=5)
+    output = capfd.readouterr().err
+    assert 'diagnostic [REDACTED]' in output and password not in output
+    command = [sys.executable, '-c', f"import sys; sys.stdout.write('x' * 100 + '{password}' + 'y' * 65530 + '\\nend\\n'); sys.exit(1)"]
+    with pytest.raises(RuntimeError):
+        fixture.prompt(command, password, first=False, timeout=5)
+    output = capfd.readouterr().err
+    assert 'secret' not in output and 'end' in output
+
+
+@pytest.mark.parametrize('platform', ['', 'pve'])
+def test_guest_error_trap_preserves_status_and_last_line(tmp_path, platform):
+    guest = (HERE / 'source_guest.sh').read_text()
+    trap = next(line for line in guest.splitlines() if line.startswith('trap '))
+    journal = tmp_path / 'journalctl'
+    journal.write_text('#!/bin/sh\necho journal-diagnostic >&2\nexit 1\n')
+    journal.chmod(0o755)
+    setup = f'platform={platform}\n' if platform else ''
+    result = subprocess.run(['bash', '-c', 'set -euo pipefail\n' + trap + '\n' + setup + 'false'],
+                            capture_output=True, text=True,
+                            env={**os.environ, 'PATH': str(tmp_path) + os.pathsep + os.environ['PATH']})
+    assert result.returncode == 1
+    assert result.stderr.splitlines()[-1].endswith('status=1')
+    assert ('journal-diagnostic' in result.stderr) == (platform == 'pve')

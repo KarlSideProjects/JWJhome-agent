@@ -990,17 +990,17 @@
     {
       "path": "scripts/release-tests/source_guest.sh",
       "kind": "file",
-      "md5": "f627f5d88f33fc1da5250048cd137bbb"
+      "md5": "37eab6ac393438b9a05de2a4e3886442"
     },
     {
       "path": "scripts/release-tests/source_fixture.py",
       "kind": "file",
-      "md5": "bc8dbada9ca331cabab37f96b7a94c1a"
+      "md5": "6a9eed0440c3234fbe9e0375b7bf812a"
     },
     {
       "path": "tests/test_source_acceptance.py",
       "kind": "file",
-      "md5": "ce13d2b1910eb0f57442cfd8706f9be2"
+      "md5": "545dd4bb58f6c3792ac3b7beb18cf881"
     },
     {
       "path": ".github/workflows/source-acceptance.yml",
