@@ -34,7 +34,7 @@ docker compose logs -f sys_agent
 
 舊版會取所有 GPU 負載感測器的最大值，部分 AMD 感測器會超過 100%。新版優先使用 `GPU Core`，沒有時才取其他非記憶體負載的最大值，並限制在 0～100%。請依 [README 的 Windows 更新步驟](../../README.md#windows-安裝與更新) 更新。
 
-選取規則目前只以模擬資料測試，尚未用 AMD 實機的感測器傾印確認。更新後數字仍不合理時，請依 README 匯出感測器資料。
+已用一台 AMD 顯卡的實機資料確認：忙碌時 `D3D Compute 0` 為 456.4%，`GPU Core` 為 100%，新版會送出 100%。其他型號的數字仍不合理時，請依 README 匯出感測器資料。
 
 ## Windows Sender 自動啟動 LibreHardwareMonitor 失敗
 

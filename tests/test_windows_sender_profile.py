@@ -701,3 +701,19 @@ def test_gpu_load_selection_synthetic():
         assert usages(readings) == [expected]
         assert usages(list(reversed(readings))) == [expected]
     assert usages([sensor('GPU Core', 30), sensor('D3D Compute', 238, '/gpu-amd/1')]) == [30, 100]
+
+
+def test_gpu_load_selection_real_amd_b660m_dump():
+    import json
+    from types import SimpleNamespace
+
+    module = _import_agent_sender_windows()
+    fixture = Path(__file__).parent / "fixtures" / "lhm-amd-b660m.json"
+    sensors = [SimpleNamespace(**s) for s in json.loads(fixture.read_text())["sensors"]]
+
+    def amd_usage():
+        return next(gpu["usage_percent"] for gpu in module.process_lhm_sensors(sensors, {})["gpus"] if gpu["id"] == "amd-0")
+
+    assert amd_usage() == 100.0
+    next(sensor for sensor in sensors if sensor.Name == "GPU Core").Value = 80.0
+    assert amd_usage() == 80.0
