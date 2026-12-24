@@ -1,0 +1,15 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "9b6ab1f85a3ecb10a480bfde675fbf68f96c6226371be19fb4cde1bd6cf49823",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "PVE 安裝與採集未改動；只因共用 ci.yml 的 Windows 測試清單改變而重審。",
+  "findings": [],
+  "evidence": [
+    "差異中沒有 PVE 相關檔案。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "未執行 PVE 虛擬機驗收。"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "e4d8842bb256d4bfcbb6eff09961842fa60a2c91c4c5a9c076d3506a23339d82",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "發行流程使用同一啟用腳本，換檔前多一道停止確認；下載、雜湊驗證與排程註冊不變。流程圖節點 R、S 已同步。",
+  "findings": [],
+  "evidence": [
+    "activate_sender_package.ps1 差異只在停止與回復步驟，參數與打包清單不變。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "Windows PowerShell 5.1 與 7 的真實程序測試只在 GitHub 執行，須通過後才能合併。",
+    "未重新編譯或發行封包。"
+  ]
+}

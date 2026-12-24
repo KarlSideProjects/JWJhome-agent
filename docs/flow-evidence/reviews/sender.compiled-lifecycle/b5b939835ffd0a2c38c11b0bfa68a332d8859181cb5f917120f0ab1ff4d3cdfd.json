@@ -1,0 +1,18 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "b5b939835ffd0a2c38c11b0bfa68a332d8859181cb5f917120f0ab1ff4d3cdfd",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "停止排程後、換檔前與回復重新啟動前都確認安裝目錄的採集程式已結束；停不掉就中止，不換檔也不重啟。第一輪退回重寫版漏掉安裝目錄外 Python 子程序，現與來源版函式逐字相同。Docker 失敗只新增固定代碼，status 不變。流程圖節點 T、W 已同步。",
+  "findings": [],
+  "evidence": [
+    "diff 比對兩份 Stop-LeftoverSender 完全相同。",
+    "測試涵蓋 Running／Ready、停不掉、回復、延遲停止、PID 重用、目錄外子程序與不相關程序。",
+    "docker.py 例外順序：TimeoutExpired 先於 SubprocessError、PermissionError 先於 OSError。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "Windows PowerShell 5.1 與 7 的真實程序測試只在 GitHub 執行，須通過後才能合併。",
+    "PID 掃描到停止之間仍有極短的重用競爭，與來源版相同。"
+  ]
+}
