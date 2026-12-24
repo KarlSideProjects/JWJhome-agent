@@ -1,0 +1,15 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "0b6c34759ad528fd7ce1f58a214652d5eaa1807dac961c409e4a26c8c43eca90",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "發行編排沒有改動；只因 ci.yml 的 Windows 測試清單與相依的建置流程改變而重審。",
+  "findings": [],
+  "evidence": [
+    "ci.yml 差異不涉及發行工作或其觸發條件。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "未執行發行流程。"
+  ]
+}

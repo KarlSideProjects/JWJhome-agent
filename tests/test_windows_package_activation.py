@@ -1,4 +1,10 @@
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
+
+import pytest
 
 from _pwsh import run_pwsh as _run_pwsh
 
@@ -8,7 +14,9 @@ def run_pwsh(script, env=None):
 function Get-ItemProperty { param($LiteralPath, $ErrorAction) [pscustomobject]@{Installed=1; Version='v14.44.35211.0'} }
 function Get-Item { param($LiteralPath, $ErrorAction, [switch]$Force) if ($LiteralPath -match 'System32[\\/](mfc140u|vcruntime140|vcruntime140_1)\.dll$') { return [pscustomobject]@{VersionInfo=[pscustomobject]@{FileVersion='14.44.35211.0'}} }; Microsoft.PowerShell.Management\Get-Item -LiteralPath $LiteralPath -Force:$Force }
 """
-    return _run_pwsh(mocks + script, env={**(env or {}), 'WINDIR': '/tmp'})
+    if sys.platform != 'win32':
+        mocks += 'function Get-CimInstance { param($ClassName, $Filter) }\n'
+    return _run_pwsh(mocks + script, env={**(env or {}), 'WINDIR': os.environ.get('WINDIR', '/tmp')})
 
 
 def test_start_failure_restores_previous_package_and_settings(tmp_path):
@@ -474,7 +482,267 @@ function Get-ItemProperty { param($LiteralPath, $ErrorAction) [pscustomobject]@{
 function Get-Item { param($LiteralPath, $ErrorAction) [pscustomobject]@{VersionInfo=[pscustomobject]@{FileVersion=$env:FILE_VERSION}} }
 function Get-ScheduledTask { throw 'task must not be touched' }
 try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) -CheckPrerequisitesOnly; exit 0 } catch { Write-Output $_.Exception.Message; exit 1 }
-''', env={'ACTIVATOR': str(script), 'ROOT': str(tmp_path / 'not-created'), 'STAGE': str(stage), 'REG_VERSION': version, 'FILE_VERSION': file_version, 'WINDIR': '/tmp'})
+''', env={'ACTIVATOR': str(script), 'ROOT': str(tmp_path / 'not-created'), 'STAGE': str(stage), 'REG_VERSION': version, 'FILE_VERSION': file_version, 'WINDIR': os.environ.get('WINDIR', '/tmp')})
         assert result.returncode != 0
         assert 'Visual C++' in result.stdout
         assert not (tmp_path / 'not-created').exists()
+
+
+ACTIVATOR = Path(__file__).resolve().parents[1] / 'scripts/windows/activate_sender_package.ps1'
+
+
+def package_trees(tmp_path):
+    root, stage = tmp_path / 'root', tmp_path / 'stage'
+    (root / 'package').mkdir(parents=True)
+    (root / 'package/sender.exe').write_text('old')
+    (stage / 'scripts/windows').mkdir(parents=True)
+    (stage / 'sender.exe').write_text('new')
+    (stage / 'scripts/windows/install_windows_sender_task.ps1').write_text('')
+    return root, stage
+
+
+PROCESS_STUBS = r'''
+$global:state = $env:STATE
+$global:processes = @([pscustomobject]@{ProcessId=42;CreationDate=[datetime]::new(2026,1,1);Name='sender.exe';ExecutablePath=(Join-Path $env:ROOT 'package/sender.exe');CommandLine='sender.exe'},
+    [pscustomobject]@{ProcessId=43;CreationDate=[datetime]::new(2026,1,1);Name='sender.exe';ExecutablePath=($env:ROOT + '-other/sender.exe');CommandLine='sender.exe'})
+function Get-CimInstance { param($ClassName, $Filter) if ($Filter) { $id = [int]($Filter -replace '\D', ''); return @($global:processes | Where-Object { $_.ProcessId -eq $id }) }; $global:processes }
+function Get-ScheduledTask { param($TaskName, $ErrorAction) [pscustomobject]@{State=$global:state;Actions=@([pscustomobject]@{Execute='powershell.exe';Arguments=('-File "' + (Join-Path $env:ROOT 'package/scripts/windows/start_windows_sender.ps1') + '" -ProjectRoot "' + $env:ROOT + '"')})} }
+function Export-ScheduledTask { param($TaskName) '<Task />' }
+function Stop-ScheduledTask { param($TaskName) $global:state = 'Ready' }
+function Register-ScheduledTask { param($TaskName, $Xml, [switch]$Force) }
+function Start-ScheduledTask { param($TaskName) Write-Output 'restarted'; $global:state = 'Running' }
+function Start-Sleep { param($Milliseconds) }
+'''
+
+
+@pytest.mark.parametrize('state', ['Running', 'Ready'])
+def test_leftover_stopped_before_swap_and_outside_untouched(tmp_path, state):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction)
+    if ((Get-Content -Raw (Join-Path $env:ROOT 'package/sender.exe')) -ne 'old') { throw 'swapped before stop' }
+    if ($Id -ne 42) { throw 'outside process stopped' }
+    $global:processes = @($global:processes | Where-Object { $Id -notcontains $_.ProcessId }) }
+function powershell.exe { $global:LASTEXITCODE = 23 }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'left:' + ($global:processes.ProcessId -join ',')
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': state})
+    assert result.returncode == 0, result.stderr
+    assert 'exit code 23' in result.stdout and 'left:43' in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'old'
+
+
+@pytest.mark.parametrize('state', ['Running', 'Ready'])
+def test_unstoppable_leftover_aborts_without_swap_or_restart(tmp_path, state):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction) }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': state})
+    assert 'Previous sender process did not stop' in result.stdout
+    assert 'restarted' not in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'old'
+    assert (stage / 'sender.exe').read_text() == 'new'
+
+
+def test_rollback_stops_new_leftover_before_restore_and_restart(tmp_path):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+$global:processes = @()
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction) if ((Get-Content -Raw (Join-Path $env:ROOT 'package/sender.exe')) -ne 'new') { throw 'restored too soon' }; $global:processes = @() }
+function powershell.exe { $global:processes = @([pscustomobject]@{ProcessId=42;CreationDate=[datetime]::new(2026,1,1);Name='sender.exe';ExecutablePath=(Join-Path $env:ROOT 'package/sender.exe');CommandLine='sender.exe'}); $global:LASTEXITCODE = 23 }
+function Start-ScheduledTask { param($TaskName) if ($global:processes.Count) { throw 'restarted while sender remains' }; Write-Output 'restarted' }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Running'})
+    assert 'exit code 23' in result.stdout and 'restarted' in result.stdout.splitlines()
+    assert 'Rollback failed' not in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'old'
+
+
+def test_reused_pid_is_not_stopped(tmp_path):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+$global:stops = 0
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction) $global:stops++; $global:processes = @([pscustomobject]@{ProcessId=42;CreationDate=[datetime]::new(2026,1,2);ParentProcessId=1;Name='other.exe';ExecutablePath='/other.exe';CommandLine='other'}) }
+function powershell.exe { $global:LASTEXITCODE = 23 }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+"stops:$($global:stops)"
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Ready'})
+    assert 'exit code 23' in result.stdout and 'stops:1' in result.stdout
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='needs real Windows processes')
+def test_real_sender_process_is_stopped(tmp_path):
+    import shutil
+
+    root, stage = package_trees(Path(os.path.realpath(tmp_path)))
+    executable = root / 'package/sender.exe'
+    shutil.copyfile(os.environ['COMSPEC'], executable)
+    process = subprocess.Popen([str(executable), '/c', 'pause'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        assert process.poll() is None
+        shell = PROCESS_STUBS.split('$global:processes =')[0] + r'''
+function Get-ScheduledTask { param($TaskName, $ErrorAction) [pscustomobject]@{State='Ready';Actions=@([pscustomobject]@{Execute='powershell.exe';Arguments=('-File "' + (Join-Path $env:ROOT 'package/scripts/windows/start_windows_sender.ps1') + '" -ProjectRoot "' + $env:ROOT + '"')})} }
+function Export-ScheduledTask { param($TaskName) '<Task />' }
+function powershell.exe { $global:LASTEXITCODE = 23 }
+function Register-ScheduledTask { param($TaskName, $Xml, [switch]$Force) }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'''
+        result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Ready'})
+        assert 'exit code 23' in result.stdout, result.stderr + result.stdout
+        process.wait(timeout=5)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
+def test_rollback_unstoppable_sender_preserves_backup_and_does_not_restart(tmp_path):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+$global:processes = @()
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction) }
+function powershell.exe { $global:processes = @([pscustomobject]@{ProcessId=42;CreationDate=[datetime]::new(2026,1,1);Name='sender.exe';ExecutablePath=(Join-Path $env:ROOT 'package/sender.exe');CommandLine='sender.exe'}); $global:LASTEXITCODE = 23 }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Running'})
+    assert 'Rollback failed' in result.stdout and 'Previous sender process did not stop' in result.stdout
+    assert 'restarted' not in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'new'
+    assert [p.read_text() for p in root.glob('package-backup-*/sender.exe')] == ['old']
+
+
+def test_late_stop_does_not_restart_while_sender_remains(tmp_path):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+$global:checks = 0
+function Get-ScheduledTask { param($TaskName, $ErrorAction) $global:checks++; [pscustomobject]@{State=$(if ($global:checks -le 21) {'Running'} else {'Ready'});Actions=@([pscustomobject]@{Execute='powershell.exe';Arguments=('-File "' + (Join-Path $env:ROOT 'package/scripts/windows/start_windows_sender.ps1') + '" -ProjectRoot "' + $env:ROOT + '"')})} }
+function Stop-ScheduledTask { param($TaskName) }
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction) }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Running'})
+    assert 'Rollback failed' in result.stdout and 'Previous sender process did not stop' in result.stdout
+    assert 'restarted' not in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'old'
+    assert (stage / 'sender.exe').read_text() == 'new'
+
+
+def test_sender_cleanup_functions_match():
+    source = ACTIVATOR.with_name('activate_source.ps1').read_text()
+    package = ACTIVATOR.read_text()
+    def cleanup(text):
+        return text[text.index('function Stop-LeftoverSender {'):text.index('function Stop-TaskAndWait {')]
+    assert cleanup(source) == cleanup(package), 'Stop-LeftoverSender must be changed in both installers together'
+
+
+def test_venv_child_outside_installation_stops_before_swap(tmp_path):
+    root, stage = package_trees(tmp_path)
+    shell = PROCESS_STUBS + r'''
+$python = Join-Path $env:ROOT '.venv/Scripts/python.exe'
+$module = '-m hwmonitor_mqtt.agents.agent_sender_windows'
+$global:processes = @(
+    [pscustomobject]@{ProcessId=10;CreationDate=[datetime]::new(2026,1,1);ParentProcessId=1;Name='python.exe';ExecutablePath=$python;CommandLine="`"$python`" $module"},
+    [pscustomobject]@{ProcessId=11;CreationDate=[datetime]::new(2026,1,2);ParentProcessId=10;Name='python.exe';ExecutablePath='/outside/python.exe';CommandLine="python $module"},
+    [pscustomobject]@{ProcessId=12;CreationDate=[datetime]::new(2026,1,3);ParentProcessId=1;Name='python.exe';ExecutablePath='/outside/python.exe';CommandLine="python $module"})
+function Stop-Process { param($Id, [switch]$Force, $ErrorAction)
+    if ((Get-Content -Raw (Join-Path $env:ROOT 'package/sender.exe')) -ne 'old') { throw 'swapped before child stopped' }
+    if ($Id -contains 12) { throw 'unrelated process stopped' }
+    if ($Id -contains 10) { $Id = @(10) }
+    $global:processes = @($global:processes | Where-Object { $Id -notcontains $_.ProcessId }) }
+function powershell.exe { $global:LASTEXITCODE = 23 }
+try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source ('a' * 40) } catch { Write-Output $_.Exception.Message }
+'left:' + ($global:processes.ProcessId -join ',')
+'''
+    result = run_pwsh(shell, env={'ROOT': str(root), 'STAGE': str(stage), 'ACTIVATOR': str(ACTIVATOR), 'STATE': 'Ready'})
+    assert 'exit code 23' in result.stdout and 'left:12' in result.stdout
+    assert (root / 'package/sender.exe').read_text() == 'old'
+
+
+def test_windows_only_test_files_are_run_under_both_powershell_versions():
+    import ast
+    import re
+
+    root = ACTIVATOR.parents[2]
+    windows_only = set()
+    for path in (root / 'tests').glob('test_*.py'):
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute) or node.func.attr != 'skipif' or not node.args:
+                continue
+            condition = node.args[0]
+            allowed = (ast.Expression, ast.Compare, ast.BoolOp, ast.UnaryOp, ast.Constant,
+                       ast.Attribute, ast.Name, ast.Load, ast.Eq, ast.NotEq, ast.In, ast.NotIn,
+                       ast.And, ast.Or, ast.Not, ast.Tuple, ast.List)
+            if not all(isinstance(part, allowed) for part in ast.walk(condition)):
+                continue
+            if any(isinstance(part, ast.Name) and part.id != 'sys' for part in ast.walk(condition)):
+                continue
+            if any(isinstance(part, ast.Attribute) and ast.unparse(part) != 'sys.platform' for part in ast.walk(condition)):
+                continue
+            code = compile(ast.Expression(condition), str(path), 'eval')
+            class Platform:
+                def __init__(self, value):
+                    self.platform = value
+            if not eval(code, {'__builtins__': {}, 'sys': Platform('win32')}) and eval(code, {'__builtins__': {}, 'sys': Platform('linux')}):
+                windows_only.add(path.relative_to(root).as_posix())
+    assert windows_only, 'No Windows-only tests detected'
+
+    workflow = (root / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    job = re.search(r'(?ms)^  windows-sender:\s*\n(.*?)(?=^  [\w-]+:\s*$|\Z)', workflow)
+    assert job, 'windows-sender job is missing'
+    steps = re.split(r'(?m)^      - name: ', job.group(1))[1:]
+    selected = {}
+    for step in steps:
+        shell = re.search(r'(?m)^          PWSH_EXE: (powershell\.exe|pwsh)\s*$', step)
+        if not shell:
+            continue
+        run = re.search(r'(?ms)^        run: \|\s*\n((?:          .*\n|\s*\n)*)', step)
+        assert run, f'Missing run block for {shell.group(1)}'
+        commands = run.group(1)
+        variables = {}
+        for name, pattern in re.findall(r'\$(\w+)\s*=\s*@\(Get-ChildItem\s+(tests/[^\s|)]+)', commands):
+            variables[name.lower()] = {p.relative_to(root).as_posix() for p in root.glob(pattern)}
+        covered = set()
+        for line in commands.splitlines():
+            if not re.search(r'\bpytest\b', line) or re.search(r'(?:^|\s)-k(?:\s|=)', line):
+                continue
+            for pattern in re.findall(r'(?<![\w/])(tests/[^\s]+\.py)', line):
+                covered.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
+            for name in re.findall(r'@(\w+)', line):
+                assert name.lower() in variables, f'Unknown pytest file list: {name}'
+                covered.update(variables[name.lower()])
+        assert shell.group(1) not in selected, 'Duplicate PowerShell test step'
+        selected[shell.group(1)] = covered
+    assert set(selected) == {'powershell.exe', 'pwsh'}, 'Both PowerShell test steps are required'
+    for shell, covered in selected.items():
+        assert windows_only <= covered, f'{shell} is missing Windows-only tests: {sorted(windows_only - covered)}'
+
+
+@pytest.mark.parametrize(('executable', 'cleared'), [
+    ('powershell.exe', True),
+    (r'C:\Windows\System32\WindowsPowerShell\v1.0\PowerShell.EXE', True),
+    ('pwsh', False),
+    ('pwsh.exe', False),
+])
+def test_pwsh_child_module_path_matches_selected_shell(monkeypatch, executable, cleared):
+    import _pwsh
+
+    calls = []
+    monkeypatch.setenv('PSModulePath', 'inherited')
+    monkeypatch.setattr(_pwsh, 'pwsh_executable', lambda: executable)
+    monkeypatch.setattr(_pwsh.subprocess, 'run', lambda args, **kwargs: calls.append((args, kwargs)))
+    _pwsh.run_pwsh('test', env={'pSmOdUlEpAtH': 'override', 'TEST_VALUE': 'kept'})
+    args, kwargs = calls[0]
+    assert args[0] == executable
+    assert kwargs['env']['TEST_VALUE'] == 'kept'
+    paths = {key: value for key, value in kwargs['env'].items() if key.lower() == 'psmodulepath'}
+    if cleared:
+        assert paths == {}
+    else:
+        assert paths.get('pSmOdUlEpAtH') == 'override'

@@ -270,7 +270,7 @@
     {
       "path": "scripts/windows/activate_sender_package.ps1",
       "kind": "file",
-      "md5": "0e5568c1fa26ec050abe69bba561418c"
+      "md5": "238c5432abf49ae4ef6e7859311680aa"
     },
     {
       "path": "install.sh",
@@ -655,7 +655,7 @@
     {
       "path": "tests/test_windows_package_activation.py",
       "kind": "file",
-      "md5": "97840c8dd325762611c214d89fc20ddb"
+      "md5": "13b9bb9ff91878de6b0726eda2bc3337"
     },
     {
       "path": "tests/test_sender_archive.py",
@@ -665,7 +665,7 @@
     {
       "path": "tests/_pwsh.py",
       "kind": "file",
-      "md5": "82ed8860fd3e742ea13f033c03fe5891"
+      "md5": "01b01e9f47dc961af525009e9cf9f9d1"
     },
     {
       "path": "tests/test_release_version.py",
@@ -815,7 +815,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "kind": "file",
-      "md5": "8c546d82cab7fc3db5dace0526315411"
+      "md5": "2c513a0bbabc67ef30c516277550995a"
     },
     {
       "path": "docs/release/sender-orchestration-wip.md",
@@ -1070,17 +1070,17 @@
     {
       "path": "hwmonitor_mqtt/collectors/docker.py",
       "kind": "file",
-      "md5": "13cd3c718d888c4947bff2f14223b9b7"
+      "md5": "30b425a70bdfc3a587e58c8d50206473"
     },
     {
       "path": "tests/test_docker_collector.py",
       "kind": "file",
-      "md5": "df0a1e04fca5423f2cc9b512af38f9cf"
+      "md5": "7a814ffa436062c2c42532044ec560a2"
     },
     {
       "path": "docs/flows/windows-docker-contract.md",
       "kind": "file",
-      "md5": "34299f6a667000553a5b9c67ddd1cd3c"
+      "md5": "ad758356b5311933932061fece3dc773"
     },
     {
       "path": "tests/fixtures/lhm-amd-b660m.json",
@@ -4253,6 +4253,97 @@
       "reviewer": "independent Codex gpt-6.1-terra",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ae4f536936e99440c94bdbb80e60adf955b4ed053e718fd81f7093e9f7b538c1.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "b5b939835ffd0a2c38c11b0bfa68a332d8859181cb5f917120f0ab1ff4d3cdfd",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/b5b939835ffd0a2c38c11b0bfa68a332d8859181cb5f917120f0ab1ff4d3cdfd.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "e4d8842bb256d4bfcbb6eff09961842fa60a2c91c4c5a9c076d3506a23339d82",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/e4d8842bb256d4bfcbb6eff09961842fa60a2c91c4c5a9c076d3506a23339d82.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "571a143ff9fde5ee7225f942d970bb3c3f90d849c9faf42c3db153e2a31eae86",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/571a143ff9fde5ee7225f942d970bb3c3f90d849c9faf42c3db153e2a31eae86.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "0b6c34759ad528fd7ce1f58a214652d5eaa1807dac961c409e4a26c8c43eca90",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/0b6c34759ad528fd7ce1f58a214652d5eaa1807dac961c409e4a26c8c43eca90.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "a9e999d90e0e033bdd2922ef2047d1d9d2a32c14539ff5a20f5385b61a60dc79",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/a9e999d90e0e033bdd2922ef2047d1d9d2a32c14539ff5a20f5385b61a60dc79.json"
+    },
+    {
+      "feature": "development.delivery",
+      "fingerprint": "f84dff9b753a4387422a50efac6ee0ae7fa8ad541a4aab6f8bc3f954531baf3f",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/development.delivery/f84dff9b753a4387422a50efac6ee0ae7fa8ad541a4aab6f8bc3f954531baf3f.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "9b6ab1f85a3ecb10a480bfde675fbf68f96c6226371be19fb4cde1bd6cf49823",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/9b6ab1f85a3ecb10a480bfde675fbf68f96c6226371be19fb4cde1bd6cf49823.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "e3ca986a92351f976325317987e58c15fdfae8042c046548e5f8073d4afee75c",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/e3ca986a92351f976325317987e58c15fdfae8042c046548e5f8073d4afee75c.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "aa8de5bd9aa753b733a33e59010e0aba594021c0bd902165f459fff6c934311a",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/aa8de5bd9aa753b733a33e59010e0aba594021c0bd902165f459fff6c934311a.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "5b78542322fa9f879bbac1d0c7a8d03bbbfd741464d01b2569d7993810c3c93b",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/5b78542322fa9f879bbac1d0c7a8d03bbbfd741464d01b2569d7993810c3c93b.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "f32055bb64a9d8622caecb0332b35ad4715a698b1f12a7ea3ff1af49760e47f4",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/f32055bb64a9d8622caecb0332b35ad4715a698b1f12a7ea3ff1af49760e47f4.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "8cb27f89e2dbcc8c9c624084e6a280ca89d8c522d12b6b56f92220aced91fc23",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/8cb27f89e2dbcc8c9c624084e6a280ca89d8c522d12b6b56f92220aced91fc23.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b.json"
     }
   ],
   "policy_inputs": [

@@ -1,0 +1,15 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "e3ca986a92351f976325317987e58c15fdfae8042c046548e5f8073d4afee75c",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "SMART 探測未改動；只因相依的 sender.pve-local 指紋改變而重審。",
+  "findings": [],
+  "evidence": [
+    "差異中沒有 SMART 或 PVE 程式。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "未執行實體磁碟驗證。"
+  ]
+}

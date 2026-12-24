@@ -1,0 +1,16 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "8cb27f89e2dbcc8c9c624084e6a280ca89d8c522d12b6b56f92220aced91fc23",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "發行編排沒有改動；只因 ci.yml 的 Windows 測試清單與相依的建置流程改變而重審。",
+  "findings": [],
+  "evidence": [
+    "ci.yml 差異不涉及發行工作或其觸發條件。",
+    "作者回報 make check 933 通過、20 略過；審查者逐行閱讀完整差異與測試。",
+    "後續只改測試啟動器：以 5.1 執行時移除從 PowerShell 7 繼承的 PSModulePath；4 個案例驗證傳給子程序的環境，產品腳本不變。"
+  ],
+  "limitations": [
+    "未執行發行流程。"
+  ]
+}

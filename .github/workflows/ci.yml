@@ -150,7 +150,7 @@ jobs:
           uv run --locked pytest -q tests/test_powershell_syntax.py tests/test_remote_bootstrap.py -k powershell
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sourceTests = @(Get-ChildItem tests/test_windows_source_*.py | ForEach-Object { $_.FullName })
-          uv run --locked pytest -q @sourceTests tests/test_windows_compiled_start.py
+          uv run --locked pytest -q @sourceTests tests/test_windows_compiled_start.py tests/test_windows_package_activation.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: PowerShell tests under PowerShell 7
         env:
@@ -160,7 +160,7 @@ jobs:
           uv run --locked pytest -q tests/test_powershell_syntax.py tests/test_remote_bootstrap.py -k powershell
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sourceTests = @(Get-ChildItem tests/test_windows_source_*.py | ForEach-Object { $_.FullName })
-          uv run --locked pytest -q @sourceTests tests/test_windows_compiled_start.py
+          uv run --locked pytest -q @sourceTests tests/test_windows_compiled_start.py tests/test_windows_package_activation.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Windows sender unit tests
         run: uv run --locked pytest -q tests/test_windows_sender_profile.py

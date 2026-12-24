@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "來源安裝器未修改，只新增測試確保兩份清理函式一致。Docker 契約補上失敗代碼，訊息與日誌不含路徑、stderr 或例外文字，既有讀取端會忽略或保留此選填欄位。",
+  "findings": [],
+  "evidence": [
+    "activate_source.ps1 無差異。",
+    "test_failure_does_not_expose_exception_or_stderr 以假機密字串驗證。",
+    "已核對中央首頁 docker_summary 與掌機 pve.py 可接受新欄位。",
+    "作者回報 make check 933 通過、20 略過；審查者逐行閱讀完整差異與測試。",
+    "後續只改測試啟動器：以 5.1 執行時移除從 PowerShell 7 繼承的 PSModulePath；4 個案例驗證傳給子程序的環境，產品腳本不變。"
+  ],
+  "limitations": [
+    "cli_unavailable 需掌機新版才會原樣顯示；舊版顯示 unknown_error。"
+  ]
+}

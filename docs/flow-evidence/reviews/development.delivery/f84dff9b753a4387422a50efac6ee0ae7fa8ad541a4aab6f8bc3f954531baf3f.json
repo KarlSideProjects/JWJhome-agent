@@ -1,0 +1,15 @@
+{
+  "feature": "development.delivery",
+  "fingerprint": "f84dff9b753a4387422a50efac6ee0ae7fa8ad541a4aab6f8bc3f954531baf3f",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "必要檢查名稱、觸發條件與合併規則不變；Windows 工作多跑一個測試檔，並新增檢驗防止 Windows 專用測試漏跑。",
+  "findings": [],
+  "evidence": [
+    "test_windows_only_test_files_are_run_under_both_powershell_versions 解析 ci.yml；作者分別移除 5.1 與 7 清單均失敗。",
+    "作者回報 make check 929 通過、20 略過；審查者逐行閱讀完整差異與測試。"
+  ],
+  "limitations": [
+    "Windows PowerShell 5.1 與 7 的真實程序測試只在 GitHub 執行，須通過後才能合併。"
+  ]
+}
