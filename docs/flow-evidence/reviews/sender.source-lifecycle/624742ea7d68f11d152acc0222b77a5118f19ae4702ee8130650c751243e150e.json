@@ -1,0 +1,15 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "624742ea7d68f11d152acc0222b77a5118f19ae4702ee8130650c751243e150e",
+  "reviewer": "independent Codex gpt-6.1-terra",
+  "verdict": "pass",
+  "rationale": "未發現需要修正的問題。來源安裝啟動同一 Windows sender；找不到 CLI 時省略欄位，已找到 CLI 的成功與失敗路徑仍回傳快照，首次採集完成前也省略欄位。",
+  "findings": [],
+  "evidence": [
+    "檢查來源啟動腳本、Docker 採集器、payload 建構與相關測試。",
+    "指定的兩個測試檔執行結果為 47 passed。"
+  ],
+  "limitations": [
+    "未實際執行 Windows 來源安裝或端到端 MQTT 驗收；此工作樹的 codebase-memory 索引不可用，因此改以直接閱讀和搜尋來源驗證。"
+  ]
+}

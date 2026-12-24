@@ -1,5 +1,6 @@
 """Collect a bounded Docker CLI snapshot without exposing daemon errors."""
 
+import glob
 import json
 import math
 import os
@@ -45,7 +46,16 @@ def _docker_executable():
             candidate = Path(base).joinpath(*parts)
             if candidate.is_file():
                 return str(candidate)
-    return "docker"
+    return None
+
+
+def _installed_for_another_user():
+    """The SYSTEM task cannot see per-user installs; those need DOCKER_CLI_PATH."""
+    # shortcut: only the default Users folder, read ProfileList from the registry if relocated profiles matter.
+    drive = os.environ.get("SystemDrive")
+    return bool(drive and glob.glob(os.path.join(
+        glob.escape(drive) + os.sep, "Users", "*", "AppData", "Local", "Programs",
+        "DockerDesktop", "resources", "bin", "docker.exe")))
 
 
 def initial_snapshot(node):
@@ -54,10 +64,13 @@ def initial_snapshot(node):
 
 
 def poll_once(node=None):
+    """Return a snapshot, or None when Docker is not installed on this host."""
     node = node or socket.gethostname()
     envelope = initial_snapshot(node)
-    executable = _docker_executable()
     observed_at = int(time.time())
+    executable = _docker_executable()
+    if executable is None:
+        return dict(envelope, observed_at=observed_at) if _installed_for_another_user() else None
     try:
         containers = _rows([executable, "ps", "--all", "--no-trunc", "--format", "{{json .}}"])
         stats = _rows([executable, "stats", "--all", "--no-stream", "--no-trunc", "--format", "{{json .}}"]) if containers else []

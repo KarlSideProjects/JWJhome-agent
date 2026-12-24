@@ -705,7 +705,7 @@
     {
       "path": "tests/test_windows_sender_profile.py",
       "kind": "file",
-      "md5": "71fdbcc2bd67a5f08f39ff3fcaf11b6b"
+      "md5": "5c133a5e0a7e0c471d1c2da41b1e11b4"
     },
     {
       "path": "tests/fixtures/release-notices/linux-x64-runtime-bundle-1d162.txt",
@@ -795,7 +795,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_windows.py",
       "kind": "file",
-      "md5": "5538159c9fca27ad2bc5c5a6e4b44f79"
+      "md5": "67e049c18f332ebf244d762a18d93ba3"
     },
     {
       "path": "tests/test_pve_acceptance.py",
@@ -1070,17 +1070,17 @@
     {
       "path": "hwmonitor_mqtt/collectors/docker.py",
       "kind": "file",
-      "md5": "95c1ac953a5a2579d1e67409f2e80ade"
+      "md5": "13cd3c718d888c4947bff2f14223b9b7"
     },
     {
       "path": "tests/test_docker_collector.py",
       "kind": "file",
-      "md5": "8cbf834b74d68d349d27e17f9e86fbd9"
+      "md5": "df0a1e04fca5423f2cc9b512af38f9cf"
     },
     {
       "path": "docs/flows/windows-docker-contract.md",
       "kind": "file",
-      "md5": "908728aab633e600dadc69e307a6a14f"
+      "md5": "34299f6a667000553a5b9c67ddd1cd3c"
     },
     {
       "path": "tests/fixtures/lhm-amd-b660m.json",
@@ -4197,6 +4197,27 @@
       "reviewer": "orca-coordinator/claude-opus (\u975e\u4f5c\u8005)",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/2d9ce0263ae60544c8bad033dabc835b130a7790c0eea56ce1bb175dd1b4dd83.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "60d8d7f97fd7b2db20b41d92f2902041f059300f6ca1b476005989893338cb5f",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/60d8d7f97fd7b2db20b41d92f2902041f059300f6ca1b476005989893338cb5f.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "63bacbcbfb968f5e1bdc8d0338e3a407c07d74cb0464954d62e3d25823ecacb7",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/63bacbcbfb968f5e1bdc8d0338e3a407c07d74cb0464954d62e3d25823ecacb7.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "624742ea7d68f11d152acc0222b77a5118f19ae4702ee8130650c751243e150e",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/624742ea7d68f11d152acc0222b77a5118f19ae4702ee8130650c751243e150e.json"
     }
   ],
   "policy_inputs": [

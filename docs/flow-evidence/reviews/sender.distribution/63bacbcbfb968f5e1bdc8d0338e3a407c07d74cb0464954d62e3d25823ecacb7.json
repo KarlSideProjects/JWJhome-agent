@@ -1,0 +1,16 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "63bacbcbfb968f5e1bdc8d0338e3a407c07d74cb0464954d62e3d25823ecacb7",
+  "reviewer": "independent Codex gpt-6.1-terra",
+  "verdict": "pass",
+  "rationale": "未發現需要修正的問題。標準使用者目錄以 glob 偵測但不執行其他使用者的 CLI；明確指定的路徑不存在時仍產生 error。目錄搬移或無法列舉造成漏判的取捨在契約中已明確揭露，並提供設定 DOCKER_CLI_PATH 的補救方式，在作者接受此限制的前提下可接受。",
+  "findings": [],
+  "evidence": [
+    "檢查 docker.py 的路徑組合、glob、CLI 搜尋及錯誤處理，以及 windows-docker-contract.md 的例外說明。",
+    "指定的兩個測試檔執行結果為 47 passed；新增測試隔離了相關環境變數，並使用暫存目錄模擬其他使用者安裝。"
+  ],
+  "limitations": [
+    "測試在非 Windows 環境執行，不能證明 Windows ACL、SYSTEM 權限或實際 Docker Desktop 安裝配置。",
+    "作者提供的下游行為為：掌機略過缺少的 docker 鍵、將 null 或未知狀態視為壞訊息；中央首頁顯示「尚未提供 Docker 資料」。本次未獨立驗證下游。"
+  ]
+}

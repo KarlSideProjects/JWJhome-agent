@@ -673,6 +673,7 @@ def test_sender_version_uses_installed_manifest_or_unknown(tmp_path, monkeypatch
 
 def test_windows_docker_only_in_full_payload():
     module = _import_agent_sender_windows()
+    assert "docker" not in module.build_full_payload(now_ts=1)
     snapshot = {"status": "ok", "observed_at": 42, "containers": [{"id": "abc"}], "truncated": False}
     module.metrics["docker"] = snapshot
     assert module.build_full_payload(now_ts=1)["docker"] == snapshot
