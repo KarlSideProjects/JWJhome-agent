@@ -18,7 +18,7 @@ flowchart TD
     I["Stage source inputs and preserve previous inputs"]
     J["Reject conflicting Compose overrides; build and start Python Docker sender"]
     L["Preserve PVE units, snapshot and runtime; install local adapter and Python sender; require expected command and stable PID"]
-    M["Preserve recognized Windows task, source and runtime. Apply any staged MQTT replacement after stopping the previous task. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
+    M["Preserve recognized Windows task, source and runtime. Stop the previous task and any sender process still running from this installation. Then apply any staged MQTT replacement. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
     N["Start scheduled task and require it remains running; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
     O["Commit source marker after stable activation; remove recovery data where possible"]
     P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task. Restore replaced Windows MQTT settings before restarting the prior task. Retain private backup if recovery fails."]

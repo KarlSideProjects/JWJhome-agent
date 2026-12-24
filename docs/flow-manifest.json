@@ -880,7 +880,7 @@
     {
       "path": "scripts/windows/activate_source.ps1",
       "kind": "file",
-      "md5": "6f250c9589425ba63c01513a9c7ee5e3"
+      "md5": "7efc9766b18ebc652828287cbe3261e2"
     },
     {
       "path": "scripts/windows/validate_source_archive.ps1",
@@ -935,7 +935,7 @@
     {
       "path": "tests/test_windows_source_activation.py",
       "kind": "file",
-      "md5": "1aa28c67b86d66137dfe488d5edc19d1"
+      "md5": "35fb3cea7f08068794586ea209d7b370"
     },
     {
       "path": "tests/test_windows_source_archive.py",
@@ -4218,6 +4218,41 @@
       "reviewer": "independent Codex gpt-6.1-terra",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/624742ea7d68f11d152acc0222b77a5118f19ae4702ee8130650c751243e150e.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "f18e2edc2ad0739c795492b667130fe5fbdea6c9f0c553d79ebcd3d703f8ea13",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/f18e2edc2ad0739c795492b667130fe5fbdea6c9f0c553d79ebcd3d703f8ea13.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "da06502ee97c1de74d609855a340f970ef5390585922d9d3d396641ccb8fc7cc",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/da06502ee97c1de74d609855a340f970ef5390585922d9d3d396641ccb8fc7cc.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "34a2cf3c2ba109be6671c0c95e18a4ae5f35b6b6c1e66547631e0723622d1885",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/34a2cf3c2ba109be6671c0c95e18a4ae5f35b6b6c1e66547631e0723622d1885.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "0d327f8f46fb55b885ba3b81bcb2dd65a3087130051b4f361578f4533cb97645",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/0d327f8f46fb55b885ba3b81bcb2dd65a3087130051b4f361578f4533cb97645.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "ae4f536936e99440c94bdbb80e60adf955b4ed053e718fd81f7093e9f7b538c1",
+      "reviewer": "independent Codex gpt-6.1-terra",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ae4f536936e99440c94bdbb80e60adf955b4ed053e718fd81f7093e9f7b538c1.json"
     }
   ],
   "policy_inputs": [

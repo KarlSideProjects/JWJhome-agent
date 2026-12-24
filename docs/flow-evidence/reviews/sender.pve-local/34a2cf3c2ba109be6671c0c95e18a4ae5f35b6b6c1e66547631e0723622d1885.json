@@ -1,0 +1,14 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "34a2cf3c2ba109be6671c0c95e18a4ae5f35b6b6c1e66547631e0723622d1885",
+  "reviewer": "independent Codex gpt-6.1-terra",
+  "verdict": "pass",
+  "rationale": "差異未修改 PVE 本機收集或啟用程式；檢查相依流程後，未發現本次變更造成實際問題。",
+  "findings": [],
+  "evidence": [
+    "已閱讀 pve-local 與 source-lifecycle 流程及共用契約，並檢查相對 origin/master 的變更檔案。"
+  ],
+  "limitations": [
+    "未執行 PVE 實機或虛擬機驗收。"
+  ]
+}
