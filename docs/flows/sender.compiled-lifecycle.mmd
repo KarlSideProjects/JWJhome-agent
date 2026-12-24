@@ -18,10 +18,10 @@ flowchart TD
     Q["Retain backup and image or service recovery data if rollback fails; manual recovery may be needed; hard kill and power loss are not covered"]
     R["Windows requires elevated x64 PowerShell, trusted paths and Visual C++ runtime"]
     S["Preserve existing protected MQTT settings or create them before activation"]
-    T["Recognize and export prior task, stop if running and swap package"]
+    T["Recognize and export prior task; stop it if running and confirm installation sender processes and identified venv children have exited before swapping package"]
     U["Download pinned LHM via GitHub asset API or release URL and verify SHA-256; reuse PawnIO at least 2.0 or download and verify pinned version; register SYSTEM startup task"]
     V["Start task and require running state for five seconds; commit source marker"]
-    W["On failure restore package and prior task XML and running state where possible"]
+    W["On failure confirm sender processes exited before restoring package and restarting prior task; retain recovery data if stopping fails"]
     X["Preparation side effects can persist: PVE identity and CA, Docker, Windows driver and settings"]
     Y["Runtime status uses service, container or task manager; MQTT sender_version uses embedded Linux version or validated Windows manifest, null when unknown; public update is manual; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
     A --> B

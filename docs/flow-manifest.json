@@ -270,7 +270,7 @@
     {
       "path": "scripts/windows/activate_sender_package.ps1",
       "kind": "file",
-      "md5": "0e5568c1fa26ec050abe69bba561418c"
+      "md5": "238c5432abf49ae4ef6e7859311680aa"
     },
     {
       "path": "install.sh",
@@ -655,7 +655,7 @@
     {
       "path": "tests/test_windows_package_activation.py",
       "kind": "file",
-      "md5": "97840c8dd325762611c214d89fc20ddb"
+      "md5": "c67c33ecc4e113401583b996d9676374"
     },
     {
       "path": "tests/test_sender_archive.py",
@@ -815,7 +815,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "kind": "file",
-      "md5": "8c546d82cab7fc3db5dace0526315411"
+      "md5": "2c513a0bbabc67ef30c516277550995a"
     },
     {
       "path": "docs/release/sender-orchestration-wip.md",
@@ -1070,17 +1070,17 @@
     {
       "path": "hwmonitor_mqtt/collectors/docker.py",
       "kind": "file",
-      "md5": "13cd3c718d888c4947bff2f14223b9b7"
+      "md5": "30b425a70bdfc3a587e58c8d50206473"
     },
     {
       "path": "tests/test_docker_collector.py",
       "kind": "file",
-      "md5": "df0a1e04fca5423f2cc9b512af38f9cf"
+      "md5": "7a814ffa436062c2c42532044ec560a2"
     },
     {
       "path": "docs/flows/windows-docker-contract.md",
       "kind": "file",
-      "md5": "34299f6a667000553a5b9c67ddd1cd3c"
+      "md5": "ad758356b5311933932061fece3dc773"
     },
     {
       "path": "tests/fixtures/lhm-amd-b660m.json",

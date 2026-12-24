@@ -45,18 +45,42 @@ $markerTemp = Join-Path $ProjectRoot ('.marker-' + [guid]::NewGuid().ToString('N
 $markerBackup = Join-Path $ProjectRoot ('.marker-backup-' + [guid]::NewGuid().ToString('N'))
 $markerCommitted = $false
 [IO.File]::WriteAllText($markerTemp, $Source + "`n", [Text.UTF8Encoding]::new($false))
+$taskSenderExe = if ($previousTask -and $actions[0].Arguments -match '(?:^|\s)-SenderExe\s+("[^"]+"|\S+)') { $Matches[1].Trim('"') } else { '' }
+$knownSenders = @{}  # Shared so recovery still recognizes a child whose parent has already gone.
+function Stop-LeftoverSender {
+    # Stopping the task ends only its powershell.exe; the sender it started keeps publishing.
+    $prefix = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    # Only "<python> -m <module>" with nothing before or after it is a running sender.
+    $module = '^\s*("[^"]+"|\S+)\s+-m\s+hwmonitor_mqtt\.agents\.agent_sender_windows\s*$'
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        $processes = @(Get-CimInstance -ClassName Win32_Process)
+        $owned = @($processes | Where-Object {
+            $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+            ($_.CommandLine -match $module -or $_.Name -ieq 'sender.exe' -or $_.ExecutablePath -ieq $taskSenderExe) })
+        # A venv python.exe runs the real interpreter from outside the project as its child.
+        $children = @($processes | Where-Object { @($owned | ForEach-Object { $_.ProcessId }) -contains $_.ParentProcessId -and $_.CommandLine -match $module })
+        foreach ($process in $owned + $children) { $knownSenders[[string]$process.ProcessId] = $process.CreationDate }
+        # The creation time rules out a reused PID.
+        $remaining = @($processes | Where-Object { $knownSenders.ContainsKey([string]$_.ProcessId) -and $knownSenders[[string]$_.ProcessId] -eq $_.CreationDate })
+        if (-not $remaining.Count) { return }
+        Stop-Process -Id @($remaining | ForEach-Object { $_.ProcessId }) -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Previous sender process did not stop.'
+}
 function Stop-TaskAndWait {
     param([switch]$TrackPrevious)
     Stop-ScheduledTask -TaskName $taskName
     if ($TrackPrevious) { $script:stopIssued = $true }
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { return }
+        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { Stop-LeftoverSender; return }
         Start-Sleep -Milliseconds 500
     }
     throw 'Scheduled task did not stop.'
 }
 try {
     if ($wasRunning) { Stop-TaskAndWait -TrackPrevious; $stopped = $true }
+    else { Stop-LeftoverSender }
     if (Test-Path -LiteralPath $package) { Move-Item -LiteralPath $package -Destination $backup; $movedOld = $true }
     Move-Item -LiteralPath $StagedPackage -Destination $package
     $movedNew = $true
@@ -83,11 +107,12 @@ catch {
     try {
         if ($stopIssued -and -not $stopped) {
             if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') { throw 'The stop request may still complete; check the previous task before restarting it.' }
+            Stop-LeftoverSender
             $stopped = $true
         }
         if ($movedNew) {
             $current = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            if ($current -and $current.State -eq 'Running') { Stop-TaskAndWait }
+            if ($current -and $current.State -eq 'Running') { Stop-TaskAndWait } else { Stop-LeftoverSender }
             Remove-Item -LiteralPath $package -Recurse -Force
         }
         if ($movedOld) { Move-Item -LiteralPath $backup -Destination $package }

@@ -34,7 +34,7 @@ def test_snapshot_combines_full_ids_and_handles_windows_memory(monkeypatch):
     assert result["guests"][0]["id"] == "docker:" + "a" * 64
     assert result["guests"][0]["memory_basis"] == "docker_cli"
     assert result["guests"][0]["memory"]["ram"]["total"] is None
-    assert result["status"] == "ok"
+    assert result["status"] == "ok" and "error" not in result
     assert result["containers"][0]["memory_usage_bytes"] == int(38.21 * 1024 ** 2)
     assert result["containers"][0]["memory_limit_bytes"] is None
     assert result["containers"][0]["cpu_percent"] == 1.25
@@ -54,15 +54,33 @@ def test_empty_and_bounded(monkeypatch):
     assert docker.poll_once()["containers"] == []
 
 
-@pytest.mark.parametrize(("failure", "status"), [(FileNotFoundError(), "error"), (subprocess.TimeoutExpired("docker", 10), "error"), (subprocess.CalledProcessError(1, "docker"), "error"), (ValueError("secret"), "error")])
-def test_failures_clear_data_and_do_not_expose_errors(monkeypatch, failure, status):
+@pytest.mark.parametrize(("failure", "code"), [
+    (FileNotFoundError(), "cli_unavailable"),
+    (OSError("cannot launch"), "cli_unavailable"),
+    (PermissionError(), "permission_denied"),
+    (subprocess.TimeoutExpired("docker", 10), "poll_timeout"),
+    (subprocess.CalledProcessError(1, "docker"), "api_unavailable"),
+    (ValueError("bad output"), "invalid_response"),
+])
+def test_failure_reason(monkeypatch, failure, code):
     def fail(args):
         raise failure
     monkeypatch.setattr(docker, "_rows", fail)
-    result = docker.poll_once()
-    assert result["status"] == status
-    assert result["containers"] == []
-    assert "secret" not in str(result)
+    result = docker.poll_once("host")
+    assert result["status"] == "error"
+    assert result["error"] == code
+    assert result["containers"] == [] and "guests" not in result
+
+
+def test_failure_does_not_expose_exception_or_stderr(monkeypatch, caplog, capsys):
+    secret = "fake-secret-path-user-stderr"
+    def fail(*args, **kwargs):
+        raise subprocess.CalledProcessError(1, secret, stderr=secret.encode())
+    monkeypatch.setattr(docker.subprocess, "run", fail)
+    result = docker.poll_once("host")
+    output = capsys.readouterr()
+    assert result["error"] == "api_unavailable"
+    assert secret not in str(result) + caplog.text + output.out + output.err
 
 
 @pytest.mark.parametrize(("value", "expected"), [("12B", 12), ("1.5kB", 1500), ("2MB", 2_000_000), ("1GiB", 1024 ** 3), ("1.25TiB", int(1.25 * 1024 ** 4)), ("--", None)])
@@ -138,7 +156,7 @@ def test_missing_docker_is_not_an_error(monkeypatch):
 def test_configured_but_missing_cli_stays_an_error(monkeypatch, tmp_path):
     monkeypatch.setattr(docker.shutil, "which", lambda _: None)
     monkeypatch.setenv("DOCKER_CLI_PATH", str(tmp_path / "docker.exe"))
-    assert docker.poll_once("host")["status"] == "error"
+    assert docker.poll_once("host")["error"] == "cli_unavailable"
 
 
 def test_cli_in_another_users_profile_stays_an_error(monkeypatch, tmp_path):
@@ -148,4 +166,4 @@ def test_cli_in_another_users_profile_stays_an_error(monkeypatch, tmp_path):
     monkeypatch.setattr(docker.shutil, "which", lambda _: None)
     monkeypatch.setattr(docker, "_rows", lambda _: pytest.fail("must not run a CLI from another user's profile"))
     monkeypatch.setenv("SystemDrive", str(tmp_path))
-    assert docker.poll_once("host")["status"] == "error"
+    assert docker.poll_once("host")["error"] == "cli_unavailable"

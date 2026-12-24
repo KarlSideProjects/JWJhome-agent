@@ -70,7 +70,7 @@ def poll_once(node=None):
     observed_at = int(time.time())
     executable = _docker_executable()
     if executable is None:
-        return dict(envelope, observed_at=observed_at) if _installed_for_another_user() else None
+        return dict(envelope, observed_at=observed_at, error="cli_unavailable") if _installed_for_another_user() else None
     try:
         containers = _rows([executable, "ps", "--all", "--no-trunc", "--format", "{{json .}}"])
         stats = _rows([executable, "stats", "--all", "--no-stream", "--no-trunc", "--format", "{{json .}}"]) if containers else []
@@ -115,5 +115,14 @@ def poll_once(node=None):
             })
         return dict(envelope, status="ok", observed_at=observed_at, containers=result,
                     truncated=len(containers) > MAX_CONTAINERS, guests=guests)
-    except (subprocess.SubprocessError, OSError, UnicodeError, ValueError, TypeError, OverflowError):
-        return dict(envelope, observed_at=observed_at)
+    except subprocess.TimeoutExpired:
+        error = "poll_timeout"
+    except PermissionError:
+        error = "permission_denied"
+    except OSError:
+        error = "cli_unavailable"
+    except subprocess.SubprocessError:
+        error = "api_unavailable"
+    except (UnicodeError, ValueError, TypeError, OverflowError):
+        error = "invalid_response"
+    return dict(envelope, observed_at=observed_at, error=error)
