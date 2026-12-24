@@ -655,7 +655,7 @@
     {
       "path": "tests/test_windows_package_activation.py",
       "kind": "file",
-      "md5": "c67c33ecc4e113401583b996d9676374"
+      "md5": "13b9bb9ff91878de6b0726eda2bc3337"
     },
     {
       "path": "tests/test_sender_archive.py",
@@ -665,7 +665,7 @@
     {
       "path": "tests/_pwsh.py",
       "kind": "file",
-      "md5": "82ed8860fd3e742ea13f033c03fe5891"
+      "md5": "01b01e9f47dc961af525009e9cf9f9d1"
     },
     {
       "path": "tests/test_release_version.py",
@@ -4309,6 +4309,41 @@
       "reviewer": "independent Claude Opus 5.6",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/e3ca986a92351f976325317987e58c15fdfae8042c046548e5f8073d4afee75c.json"
+    },
+    {
+      "feature": "sender.build",
+      "fingerprint": "aa8de5bd9aa753b733a33e59010e0aba594021c0bd902165f459fff6c934311a",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.build/aa8de5bd9aa753b733a33e59010e0aba594021c0bd902165f459fff6c934311a.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "5b78542322fa9f879bbac1d0c7a8d03bbbfd741464d01b2569d7993810c3c93b",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/5b78542322fa9f879bbac1d0c7a8d03bbbfd741464d01b2569d7993810c3c93b.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "f32055bb64a9d8622caecb0332b35ad4715a698b1f12a7ea3ff1af49760e47f4",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/f32055bb64a9d8622caecb0332b35ad4715a698b1f12a7ea3ff1af49760e47f4.json"
+    },
+    {
+      "feature": "sender.release-orchestration",
+      "fingerprint": "8cb27f89e2dbcc8c9c624084e6a280ca89d8c522d12b6b56f92220aced91fc23",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.release-orchestration/8cb27f89e2dbcc8c9c624084e6a280ca89d8c522d12b6b56f92220aced91fc23.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b",
+      "reviewer": "independent Claude Opus 5.6",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b.json"
     }
   ],
   "policy_inputs": [

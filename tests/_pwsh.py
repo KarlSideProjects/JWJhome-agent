@@ -1,3 +1,4 @@
+import ntpath
 import os
 import shutil
 import subprocess
@@ -17,9 +18,13 @@ def pwsh_executable():
 
 def run_pwsh(script, env=None):
     """Run under bootstrap.ps1's ErrorActionPreference, so a failing statement cannot be masked by later ones."""
+    exe = pwsh_executable()
+    child_env = {**os.environ, **(env or {})}
+    if ntpath.basename(exe).lower() in ('powershell', 'powershell.exe'):
+        child_env = {key: value for key, value in child_env.items() if key.lower() != 'psmodulepath'}
     return subprocess.run(
-        [pwsh_executable(), "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + script],
-        env={**os.environ, **(env or {})},
+        [exe, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + script],
+        env=child_env,
         capture_output=True,
         text=True,
         check=False,

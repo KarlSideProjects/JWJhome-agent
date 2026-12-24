@@ -1,0 +1,16 @@
+{
+  "feature": "sender.build",
+  "fingerprint": "aa8de5bd9aa753b733a33e59010e0aba594021c0bd902165f459fff6c934311a",
+  "reviewer": "independent Claude Opus 5.6",
+  "verdict": "pass",
+  "rationale": "建置步驟未改。受影響原因是 ci.yml 的 Windows 測試清單多一個檔案，以及啟用腳本內容改變；腳本檔名與封包組成不變。",
+  "findings": [],
+  "evidence": [
+    "ci.yml 差異只在 windows-sender 兩個 pytest 清單。",
+    "作者回報 make check 933 通過、20 略過；審查者逐行閱讀完整差異與測試。",
+    "後續只改測試啟動器：以 5.1 執行時移除從 PowerShell 7 繼承的 PSModulePath；4 個案例驗證傳給子程序的環境，產品腳本不變。"
+  ],
+  "limitations": [
+    "Windows PowerShell 5.1 與 7 的真實程序測試只在 GitHub 執行，須通過後才能合併。"
+  ]
+}

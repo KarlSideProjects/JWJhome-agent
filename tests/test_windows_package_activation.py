@@ -722,3 +722,27 @@ def test_windows_only_test_files_are_run_under_both_powershell_versions():
     assert set(selected) == {'powershell.exe', 'pwsh'}, 'Both PowerShell test steps are required'
     for shell, covered in selected.items():
         assert windows_only <= covered, f'{shell} is missing Windows-only tests: {sorted(windows_only - covered)}'
+
+
+@pytest.mark.parametrize(('executable', 'cleared'), [
+    ('powershell.exe', True),
+    (r'C:\Windows\System32\WindowsPowerShell\v1.0\PowerShell.EXE', True),
+    ('pwsh', False),
+    ('pwsh.exe', False),
+])
+def test_pwsh_child_module_path_matches_selected_shell(monkeypatch, executable, cleared):
+    import _pwsh
+
+    calls = []
+    monkeypatch.setenv('PSModulePath', 'inherited')
+    monkeypatch.setattr(_pwsh, 'pwsh_executable', lambda: executable)
+    monkeypatch.setattr(_pwsh.subprocess, 'run', lambda args, **kwargs: calls.append((args, kwargs)))
+    _pwsh.run_pwsh('test', env={'pSmOdUlEpAtH': 'override', 'TEST_VALUE': 'kept'})
+    args, kwargs = calls[0]
+    assert args[0] == executable
+    assert kwargs['env']['TEST_VALUE'] == 'kept'
+    paths = {key: value for key, value in kwargs['env'].items() if key.lower() == 'psmodulepath'}
+    if cleared:
+        assert paths == {}
+    else:
+        assert paths.get('pSmOdUlEpAtH') == 'override'
