@@ -44,18 +44,42 @@ $envBackup = Join-Path $backup '.env'
 New-Item -ItemType Directory -Path $backup | Out-Null
 if ($previousXml) { [IO.File]::WriteAllText((Join-Path $backup 'task.xml'), $previousXml, [Text.UTF8Encoding]::new($false)) }
 [IO.File]::WriteAllText($markerTemp, $Source + "`n", [Text.UTF8Encoding]::new($false))
+$taskSenderExe = if ($previousTask -and $actions[0].Arguments -match '(?:^|\s)-SenderExe\s+("[^"]+"|\S+)') { $Matches[1].Trim('"') } else { '' }
+$knownSenders = @{}  # Shared so recovery still recognizes a child whose parent has already gone.
+function Stop-LeftoverSender {
+    # Stopping the task ends only its powershell.exe; the sender it started keeps publishing.
+    $prefix = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    # Only "<python> -m <module>" with nothing before or after it is a running sender.
+    $module = '^\s*("[^"]+"|\S+)\s+-m\s+hwmonitor_mqtt\.agents\.agent_sender_windows\s*$'
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        $processes = @(Get-CimInstance -ClassName Win32_Process)
+        $owned = @($processes | Where-Object {
+            $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+            ($_.CommandLine -match $module -or $_.Name -ieq 'sender.exe' -or $_.ExecutablePath -ieq $taskSenderExe) })
+        # A venv python.exe runs the real interpreter from outside the project as its child.
+        $children = @($processes | Where-Object { @($owned | ForEach-Object { $_.ProcessId }) -contains $_.ParentProcessId -and $_.CommandLine -match $module })
+        foreach ($process in $owned + $children) { $knownSenders[[string]$process.ProcessId] = $process.CreationDate }
+        # The creation time rules out a reused PID.
+        $remaining = @($processes | Where-Object { $knownSenders.ContainsKey([string]$_.ProcessId) -and $knownSenders[[string]$_.ProcessId] -eq $_.CreationDate })
+        if (-not $remaining.Count) { return }
+        Stop-Process -Id @($remaining | ForEach-Object { $_.ProcessId }) -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Previous sender process did not stop.'
+}
 function Stop-TaskAndWait {
     param([switch]$TrackPrevious)
     if ($TrackPrevious) { $script:stopIssued = $true }
     Stop-ScheduledTask -TaskName $taskName
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { return }
+        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { Stop-LeftoverSender; return }
         Start-Sleep -Milliseconds 500
     }
     throw 'Scheduled task did not stop.'
 }
 try {
     if ($wasRunning) { Stop-TaskAndWait -TrackPrevious; $stopped = $true }
+    else { Stop-LeftoverSender }
     if ($StagedEnv) {
         [IO.File]::Replace($StagedEnv, $envPath, $envBackup)
     }
@@ -99,11 +123,13 @@ try {
     try {
         if ($stopIssued -and -not $stopped) {
             if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') { throw 'Previous stop remains unconfirmed.' }
+            # Restarting the task beside a sender that will not stop would publish twice.
+            Stop-LeftoverSender
             $stopped = $true
         }
         if ($installerAttempted) {
             $currentTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            if ($currentTask -and $currentTask.State -eq 'Running') { Stop-TaskAndWait }
+            if ($currentTask -and $currentTask.State -eq 'Running') { Stop-TaskAndWait } else { Stop-LeftoverSender }
             foreach ($name in @('.venv', '.uv-cache', '.uv-python', 'third_party')) {
                 $generated = Join-Path $ProjectRoot $name
                 if ((Test-Path -LiteralPath $generated) -and -not $movedNew.Contains($name)) {

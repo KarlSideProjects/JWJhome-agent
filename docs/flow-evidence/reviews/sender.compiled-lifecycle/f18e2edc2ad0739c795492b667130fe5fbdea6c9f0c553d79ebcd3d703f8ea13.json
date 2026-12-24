@@ -1,0 +1,15 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "f18e2edc2ad0739c795492b667130fe5fbdea6c9f0c553d79ebcd3d703f8ea13",
+  "reviewer": "independent Codex gpt-6.1-terra",
+  "verdict": "pass",
+  "rationale": "已辨識排程的自訂 SenderExe 會依完整路徑比對，引號與無引號形式均有測試；未發現符合本次範圍的實際問題。",
+  "findings": [],
+  "evidence": [
+    "已閱讀 activate_source.ps1、activate_sender_package.ps1 與 compiled-lifecycle 流程。",
+    "來源啟用測試結果為 14 通過、1 跳過。"
+  ],
+  "limitations": [
+    "舊編譯版啟用器與解除安裝腳本的同類問題不在本次範圍；未在 Windows 實機執行。"
+  ]
+}

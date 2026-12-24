@@ -108,6 +108,8 @@ Get-ScheduledTaskInfo -TaskName HWMonitorMQTTSender
 
 ### 清理重複 sender（必要時）
 
+來源安裝器更新前會停止執行檔位於此安裝目錄的 sender 與它啟動的 Python，停不掉就不更新也不重新啟動。從其他目錄啟動，或啟動它的上層程序已消失的 Python sender，仍需手動清理：
+
 ```powershell
 Get-CimInstance Win32_Process |
   Where-Object { $_.CommandLine -match 'hwmonitor_mqtt\.agents\.agent_sender_(windows|async)' -or $_.CommandLine -match 'start_windows_sender\.ps1' } |

@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "ae4f536936e99440c94bdbb80e60adf955b4ed053e718fd81f7093e9f7b538c1",
+  "reviewer": "independent Codex gpt-6.1-terra",
+  "verdict": "pass",
+  "rationale": "完整命令列比對排除了前後帶其他參數的情況；自訂 SenderExe 支援有引號與無引號路徑。停止失敗時不替換來源或重啟，Ready 狀態刪除只有排程匯出資料的備份符合更新後契約；未發現符合指定範圍的實際缺陷。",
+  "findings": [],
+  "evidence": [
+    "已閱讀 activate_source.ps1、啟動與排程安裝腳本、來源啟用測試、相關流程及文件差異。",
+    "執行 uv run --locked pytest -q tests/test_windows_source_activation.py：14 通過、1 跳過。",
+    "測試涵蓋命令列尾端參數、自訂執行檔有無引號、停止失敗、Ready 與 Running 狀態、跨輪子程序及 PID 重用。"
+  ],
+  "limitations": [
+    "真正的孤兒程序測試因非 Windows 環境而跳過；Windows PowerShell 5.1 與 7 的 CI 結果仍須通過後才能合併。",
+    "短路徑及清理前父程序已消失的外部 Python 不在本次支援範圍。",
+    "目前工作樹無可用的對應 codebase-memory 索引，因此直接閱讀相關來源；未執行完整 make check。"
+  ]
+}
