@@ -368,7 +368,7 @@ metrics: Dict[str, Any] = {
     "system": None,
     "gpu": [],
     "disk_smart": {"observed_at": None, "status": "unavailable", "alerts": [], "devices": {}},
-    "docker": docker.initial_snapshot(HOSTNAME),
+    "docker": None,
 }
 smart_collector = SmartCollector(provider=lambda: get_windows_disk_sources())
 
@@ -1031,7 +1031,7 @@ def build_full_payload(now_ts: Optional[int] = None) -> Dict[str, Any]:
         "gpu": gpus[0] if gpus else None,
         "gpus": gpus,
         "disk_smart": copy.deepcopy(metrics.get("disk_smart") or {"observed_at": None, "status": "unavailable", "alerts": [], "devices": {}}),
-        "docker": copy.deepcopy(metrics["docker"]),
+        **({"docker": copy.deepcopy(metrics["docker"])} if metrics["docker"] else {}),
         "mqtt_stats": {
             "publish_ok": mqtt_stats["publish_ok"],
             "publish_err": mqtt_stats["publish_err"],

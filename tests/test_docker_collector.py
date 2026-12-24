@@ -11,6 +11,13 @@ import pytest
 from hwmonitor_mqtt.collectors import docker
 
 
+@pytest.fixture(autouse=True)
+def installed_cli(monkeypatch):
+    for name in ("DOCKER_CLI_PATH", "ProgramFiles", "LOCALAPPDATA", "SystemDrive"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(docker.shutil, "which", lambda _: "docker")
+
+
 def test_snapshot_combines_full_ids_and_handles_windows_memory(monkeypatch):
     calls = []
     def run(args, **kwargs):
@@ -120,3 +127,25 @@ def test_initial_snapshot_has_no_claimed_inventory():
     result = docker.initial_snapshot("host")
     assert result == {"version": 1, "provider": "docker", "node": "host", "status": "error",
                       "observed_at": None, "containers": [], "truncated": False}
+
+
+def test_missing_docker_is_not_an_error(monkeypatch):
+    monkeypatch.setattr(docker.shutil, "which", lambda _: None)
+    monkeypatch.setattr(docker, "_rows", lambda _: pytest.fail("no CLI to run"))
+    assert docker.poll_once("host") is None
+
+
+def test_configured_but_missing_cli_stays_an_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(docker.shutil, "which", lambda _: None)
+    monkeypatch.setenv("DOCKER_CLI_PATH", str(tmp_path / "docker.exe"))
+    assert docker.poll_once("host")["status"] == "error"
+
+
+def test_cli_in_another_users_profile_stays_an_error(monkeypatch, tmp_path):
+    exe = tmp_path / "Users" / "someone" / "AppData" / "Local" / "Programs" / "DockerDesktop" / "resources" / "bin" / "docker.exe"
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    monkeypatch.setattr(docker.shutil, "which", lambda _: None)
+    monkeypatch.setattr(docker, "_rows", lambda _: pytest.fail("must not run a CLI from another user's profile"))
+    monkeypatch.setenv("SystemDrive", str(tmp_path))
+    assert docker.poll_once("host")["status"] == "error"
