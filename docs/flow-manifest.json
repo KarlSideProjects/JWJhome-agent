@@ -830,7 +830,7 @@
     {
       "path": "bootstrap-source.ps1",
       "kind": "file",
-      "md5": "6983d38a9266eba3328d50974714c759"
+      "md5": "01258356c9d2f319439becb10fa4d6e2"
     },
     {
       "path": "Dockerfile.source",
@@ -855,7 +855,7 @@
     {
       "path": "scripts/source_config.py",
       "kind": "file",
-      "md5": "b81fdf1393f4b49c9219a461ebca2404"
+      "md5": "a79d0a6a945514c81297134b68b29673"
     },
     {
       "path": "scripts/source_deploy.py",
@@ -900,7 +900,7 @@
     {
       "path": "tests/test_source_config.py",
       "kind": "file",
-      "md5": "cc0d3b5207cef370f64eb5e5cdcb1fa2"
+      "md5": "cc5ee3ed38f05192472402fd2b557e84"
     },
     {
       "path": "tests/test_source_deploy.py",
@@ -945,7 +945,7 @@
     {
       "path": "tests/test_windows_source_bootstrap.py",
       "kind": "file",
-      "md5": "97f9e3a9608eb59fc1948f740089ad7a"
+      "md5": "289abe0d9b75cd7c0454ea8198cca363"
     },
     {
       "path": "tests/test_windows_source_trust.py",
@@ -4344,6 +4344,13 @@
       "reviewer": "independent Claude Opus 5.6",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "e9a505d86163ec2ffa70b546701b429105a23c16cc7ba741f2af12c41427122b",
+      "reviewer": "Codex /root/pc_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e9a505d86163ec2ffa70b546701b429105a23c16cc7ba741f2af12c41427122b.json"
     }
   ],
   "policy_inputs": [

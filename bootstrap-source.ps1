@@ -279,12 +279,26 @@ try {
                 throw 'The selected source commit does not support overwriting MQTT settings.'
             }
         }
-        $hostName = Read-Host 'MQTT broker host'
-        if ($hostName -notmatch '^[A-Za-z0-9.-]+$') { throw 'Use a DNS name or IPv4 address for MQTT broker host.' }
-        $port = Read-Host 'MQTT broker port [1883]'
-        if ([string]::IsNullOrWhiteSpace($port)) { $port = '1883' }
-        $portNumber = 0
-        if (-not [int]::TryParse($port, [ref]$portNumber) -or $portNumber -lt 1 -or $portNumber -gt 65535) { throw 'MQTT port must be between 1 and 65535.' }
+        $interactive = -not [Console]::IsInputRedirected
+        Write-Host 'MQTT setup: enter the broker name or IP, then the port. Press Enter for 1883. Ctrl+C cancels.'
+        while ($true) {
+            $hostName = Read-Host 'MQTT broker host'
+            if ($null -eq $hostName) { throw 'MQTT setup cancelled.' }
+            $hostName = $hostName.Trim()
+            if ($hostName -cmatch '^[A-Za-z0-9.-]+$') { break }
+            if (-not $interactive) { throw 'Use a DNS name or IPv4 address for MQTT broker host.' }
+            Write-Host 'Enter a DNS name or IPv4 address, e.g. broker.local, without a URL scheme or port.'
+        }
+        while ($true) {
+            $port = Read-Host 'MQTT broker port [1883]'
+            if ($null -eq $port) { throw 'MQTT setup cancelled.' }
+            $port = $port.Trim()
+            if (-not $port) { $port = '1883' }
+            if ($port -match '^[0-9]{1,5}$' -and [int]$port -ge 1 -and [int]$port -le 65535) { break }
+            if (-not $interactive) { throw 'MQTT port must be between 1 and 65535.' }
+            Write-Host 'Enter a port from 1 to 65535, or press Enter for 1883.'
+        }
+        Write-Host 'Enter your MQTT credentials. The password is hidden. Leave both blank for anonymous access.'
         $user = Read-Host 'MQTT username'
         $securePassword = Read-Host 'MQTT password' -AsSecureString
         $passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)

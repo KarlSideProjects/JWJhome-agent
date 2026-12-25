@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "e9a505d86163ec2ffa70b546701b429105a23c16cc7ba741f2af12c41427122b",
+  "reviewer": "Codex /root/pc_review",
+  "verdict": "pass",
+  "findings": [],
+  "evidence": [
+    "本批初審 1/1、複核 0/2。比較基準 6cb2ae30bebaae6df937fc929c5a9448cf589c23，候選為 /tmp/jwj-pc-6cb2 工作樹。git diff HEAD 與 /tmp/jwj-pc.diff 相符，packet 全部候選輸入 SHA-256 已核對。",
+    "核對 docs/flow-manifest.json、docs/flows/sender.source-lifecycle.mmd 1–64、docs/flows/contracts.md 與 docs/deployment/installation.md 15、23、38、80–91。sender.distribution 42a40a2b 與 sender.pve-local f671dc4c 契約未變，未移除映射或修改全域政策。",
+    "bootstrap-source.ps1 1–354 的 AB、AC、AD 對應首次設定、預設保留與確認覆寫。主機與連接埠分開重問，空白連接埠用 1883，限 1–65535，重新導向的錯誤值或空值物件會中止。先收完帳密才建立受保護的檔案。scripts/windows/activate_source.ps1 68–89、147–153 在停止舊程序後套用暫存設定，失敗時先嘗試恢復設定再重啟排程。",
+    "bootstrap-source.sh 299–303、scripts/source_linux_install.py 1–61、scripts/source_config.py 1–62 對應 G。Linux 和 PVE 都先保留可信設定，終端才重問主機或連接埠，預設 1883。無效轉向輸入或在提示中取消時不寫設定、不部署，呼叫端清理準備狀態。",
+    "tests/test_source_config.py 1–76、tests/test_windows_source_bootstrap.py 1–316、tests/_pwsh.py。核對 /tmp/jwj-pc-tests.log 與提供的原庫 .venv/bin/python -m pytest -q tests/test_source_config.py tests/test_windows_source_bootstrap.py 執行紀錄，39 通過、1 跳過。"
+  ],
+  "limitations": [
+    "互動測試模擬 isatty、Read-Host 與互動旗標。未驗證 Windows 實機、SysWOW64、原生終端 Ctrl+C、完整 Linux/PVE VM 或實際 MQTT 收訊。主機檢查限允許字元，沒有驗證 DNS 或連線。",
+    "圖索引日期為 2026-10-28，改以候選檔案直接核對。未獨立重跑測試或驗證遠端 CI。共用工作階段的個別用量未知。"
+  ]
+}
