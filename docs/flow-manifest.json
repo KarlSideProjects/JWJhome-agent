@@ -945,7 +945,7 @@
     {
       "path": "tests/test_windows_source_activation.py",
       "kind": "file",
-      "md5": "56ce2ad5c99e1b0b9c6d4c5a3976a1a6"
+      "md5": "549f6133e4468b859f9a7bbd323638fe"
     },
     {
       "path": "tests/test_windows_source_archive.py",
@@ -4613,6 +4613,27 @@
       "reviewer": "Codex /root/official_review",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/34cab44ea5cb70dec5974b3806dbeaa5a68b86e95863bb3a894fef33282a59ba.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "da47b896b2a00537a37a52ae93a1e0d190374c7e5ed6e8dcad06f2d4b9ff7452",
+      "reviewer": "Codex /root/official_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/da47b896b2a00537a37a52ae93a1e0d190374c7e5ed6e8dcad06f2d4b9ff7452.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "33c11da9fcbd787dd2eaea162f57b8d95e0f96d4d1476c5b505e0af4e9281384",
+      "reviewer": "Codex /root/official_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/33c11da9fcbd787dd2eaea162f57b8d95e0f96d4d1476c5b505e0af4e9281384.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "96d4d9157e6dc88223c29bc126a35458e2967811116f4fc89834f485d6975151",
+      "reviewer": "Codex /root/official_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/96d4d9157e6dc88223c29bc126a35458e2967811116f4fc89834f485d6975151.json"
     }
   ],
   "policy_inputs": [

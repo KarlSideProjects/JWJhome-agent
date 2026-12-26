@@ -528,7 +528,7 @@ def test_real_scheduled_sender_is_replaced_as_one_chain(trees):
 
     shell = r'''
 $root = $env:ROOT
-$name = 'HWMonitorMQTTSender'
+$global:fixtureTaskName = 'HWMonitorMQTTSender'
 $launcher = Join-Path $root 'scripts/windows/start_windows_sender.ps1'
 $python = Join-Path $root '.venv/Scripts/python.exe'
 $marker = Join-Path $root 'publisher-pid'
@@ -536,7 +536,7 @@ $shell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
 $testArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '" -ProjectRoot "' + $root + '" -PythonExe "' + $python + '"'
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
-        (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) { exit 66 }
+        (Get-ScheduledTask -TaskName $global:fixtureTaskName -ErrorAction SilentlyContinue)) { exit 66 }
 
 function Get-Command {
     param($Name,$CommandType,$ErrorAction)
@@ -548,7 +548,7 @@ function Register-TestTask {
     $system = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew
     $task = New-ScheduledTask -Action $action -Principal $system -Settings $settings -Trigger (New-ScheduledTaskTrigger -AtStartup)
-    Register-ScheduledTask -TaskName $name -InputObject $task | Out-Null
+    Register-ScheduledTask -TaskName $global:fixtureTaskName -InputObject $task | Out-Null
 }
 function powershell.exe {
     Register-TestTask
@@ -571,7 +571,7 @@ function Get-TestTree {
 $owned = @()
 try {
     Register-TestTask
-    Start-ScheduledTask -TaskName $name
+    Start-ScheduledTask -TaskName $global:fixtureTaskName
     for ($i = 0; $i -lt 40 -and -not (Test-Path -LiteralPath $marker); $i++) { Start-Sleep -Milliseconds 500 }
     $old = @(Get-TestTree)
     $owned += $old
@@ -593,11 +593,11 @@ try {
     }
 } finally {
     $owned += @(Get-TestTree)
-    $testTask = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
+    $testTask = Get-ScheduledTask -TaskName $global:fixtureTaskName -TaskPath '\' -ErrorAction SilentlyContinue
     if ($testTask -and $testTask.Actions.Count -eq 1 -and $testTask.Actions[0].Execute -ieq $shell -and
             $testTask.Actions[0].Arguments -ceq $testArguments) {
-        Stop-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+        Stop-ScheduledTask -TaskName $global:fixtureTaskName -TaskPath '\' -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $global:fixtureTaskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
     }
     foreach ($p in $owned) {
         $remaining = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($p.ProcessId)"

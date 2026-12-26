@@ -1,0 +1,18 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "33c11da9fcbd787dd2eaea162f57b8d95e0f96d4d1476c5b505e0af4e9281384",
+  "reviewer": "Codex /root/official_review",
+  "verdict": "pass",
+  "rationale": "來源與編譯版的安裝指向、共用行為驗證與發行契約未變。測試固定排程名稱，避免誤建其他排程。",
+  "findings": [],
+  "evidence": [
+    "比較基準 913e064daa10f491876f39eda740f78226b6d4dd，候選樹 0e653f11551dc4ed5b6bac653d71798e55c9fc05，差異 SHA-256 de1a131ae147e90cde1ab737facb1734c1d6dbfa3993a2cf69e56b624ce8f1ba。已比對三份 packet、候選檔案雜湊和相對 f979879fc854ad13b0dbbae894892d0b736f5abe 的變動，僅測試與 manifest 所記 MD5 更新，其他內容沿用本人前次審查。",
+    "核對 sender.distribution.mmd、docs/deployment/installation.md:1–125、tests/test_windows_package_activation.py:494–740 和 tests/test_windows_source_activation.py:456–512。兩條路徑都須先清掉舊虛擬環境的父子程序並保留已重用的 PID。",
+    "對照 tests/test_windows_source_activation.py:512–612 和 scripts/windows/activate_source.ps1:225–268。首輪 Windows CI 的失敗關鍵字與第三方目錄名稱相符。確認原測試在替代安裝器呼叫中取得 foreach 留下的 third_party。獨立重跑 PowerShell 替身，修正後兩次註冊皆為 HWMonitorMQTTSender。",
+    "Orca verify 依 orca.yaml 執行 make check，Python 3.11 共 983 通過、21 略過。3.13 共 983 通過、21 略過、24 個警告。"
+  ],
+  "limitations": [
+    "本次只在 Linux 覆測 PowerShell 動態範圍。Windows 的 5.1 和 7 實際排程驗收仍待新候選 CI 重跑。",
+    "未操作正式主機、Docker 或 PVE，未對外下載或安裝。"
+  ]
+}
