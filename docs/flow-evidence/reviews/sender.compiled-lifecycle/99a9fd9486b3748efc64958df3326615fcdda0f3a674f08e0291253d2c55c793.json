@@ -1,0 +1,17 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "99a9fd9486b3748efc64958df3326615fcdda0f3a674f08e0291253d2c55c793",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "兩個採集端都只在 full 排程容量採樣。成功後更新快取，出錯清成 null，下次成功時恢復。ESP、版本識別及 Windows Docker 資料仍遵守原契約。來源安裝的輸入重試與 Python 基底鎖定不會改變編譯版的啟動或復原順序。",
+  "findings": [],
+  "evidence": [
+    "以 6cb2ae30bebaae6df937fc929c5a9448cf589c23 比對 400f355b743fd9f0531166766faa75967a1a5e40 加工作樹，逐檔核對 packet 的基準與候選 SHA-256。pc.diff 的 SHA-256 為 7b2b5392c410b926b3f4c8e224678c7d784df3dda373f275601e746b8a2018e8。",
+    "核對 docs/flows/sender.compiled-lifecycle.mmd 全圖及 Y 對應、contracts.md、windows-docker-contract.md、sender.distribution 與 sender.build 流程。scripts/build_sender_package.py 第 54 至 60、112 行仍指向同一 Linux 入口，Dockerfile 第 1 至 15 行仍使用鎖定的 Debian 和編譯檔。",
+    "核對 hwmonitor_mqtt/agents/agent_sender_async.py 第 20 至 115、758 至 1080 行與 agent_sender_windows.py 第 26 至 54、360 至 378、1021 至 1090、1187 至 1390 行，對照 collectors/filesystems.py 全文和 docs/deployment/installation.md 第 124 至 128 行。",
+    "Python 3.11.15 重跑的 109 項測試均通過，包含 tests/test_esp_sender_profile.py、test_windows_sender_profile.py、test_filesystems.py、test_jwjhome_contract.py 與 jwjhome-full-v1.json。另以成功、例外、再成功的模擬序列逐次讀兩個 sender 的 full 和 ESP 輸出，驗證 30 秒等待、清除舊值、恢復和取消。"
+  ],
+  "limitations": [
+    "未重新製作或安裝 Linux、Windows 原生編譯套件。Windows 測試使用模擬裝置。"
+  ]
+}

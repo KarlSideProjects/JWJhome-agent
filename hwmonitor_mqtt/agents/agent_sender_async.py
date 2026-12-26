@@ -21,6 +21,7 @@ import psutil
 from dotenv import load_dotenv
 from hwmonitor_mqtt.transport.mqtt import configuration, create_client, publish
 from hwmonitor_mqtt.collectors.smart import SmartCollector
+from hwmonitor_mqtt.collectors import filesystems
 
 if os.getenv("PVE_ENV_PRELOADED") != "1":
     load_dotenv()
@@ -75,6 +76,7 @@ metrics: Dict[str, Any] = {
     "cpu": None,
     "memory": None,
     "disk_io": None,
+    "filesystems": None,
     "temperatures": None,
     "network_io": None,
     "system": None,
@@ -762,6 +764,7 @@ def build_full_payload(now_ts: Optional[int] = None) -> Dict[str, Any]:
         "cpu": metrics["cpu"],
         "memory": metrics["memory"],
         "disk_io": metrics["disk_io"],
+        "filesystems": metrics.get("filesystems"),
         "temperatures": metrics["temperatures"],
         "network_io": metrics["network_io"],
         "gpu": metrics["gpu"][0] if metrics["gpu"] else None,
@@ -973,6 +976,15 @@ async def loop_network():
         last = now
         await asyncio.sleep(1)
 
+async def loop_filesystems():
+    while True:
+        try:
+            metrics["filesystems"] = await asyncio.to_thread(filesystems.collect)
+        except Exception:
+            metrics["filesystems"] = None
+        await asyncio.sleep(30)
+
+
 async def loop_smart():
     while True:
         metrics["disk_smart"] = await asyncio.to_thread(smart_collector.poll_once)
@@ -1038,6 +1050,7 @@ async def main():
             loop_gpu(),
             loop_network(),
             loop_smart(),
+            *([loop_filesystems()] if SENDER_PROFILE == "full" else []),
             loop_publish(),
             mqtt_reconnector(),
         )

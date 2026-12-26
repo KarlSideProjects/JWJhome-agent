@@ -184,3 +184,11 @@ def test_sender_version_is_unknown_for_source_and_preserves_installed_identity(m
     monkeypatch.setattr(module, 'SENDER_VERSION', '4.5.6')
     for build in (module.build_full_payload, module.build_esp_payload):
         assert build(now_ts=1)['sender_version'] == '4.5.6'
+
+
+def test_full_filesystems_snapshot_is_not_in_esp():
+    module = _import_agent_sender_async()
+    sample = [{"mount": "/", "total_bytes": 100, "free_bytes": 25}]
+    module.metrics["filesystems"] = sample
+    assert module.build_full_payload(now_ts=1)["filesystems"] == sample
+    assert "filesystems" not in module.build_esp_payload(now_ts=1)

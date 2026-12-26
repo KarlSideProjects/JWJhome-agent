@@ -1,0 +1,17 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "2c622dd045701f0aae0688402e5d24c2a1b1e9a7111f900ca0b12e075c8f9ddd",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "本流程的直接差異限於安裝文件和 Windows 訊息測試。文件說明了容器預設不回報主機容量、手動掛載的前提與錯誤限制。原有編譯版入口仍使用 Debian。新增的 Python、前端、broker 及網頁伺服器鎖定沒有改寫編譯版的安裝與備援程序。",
+  "findings": [],
+  "evidence": [
+    "核對 6cb2ae30bebaae6df937fc929c5a9448cf589c23 至 400f355b743fd9f0531166766faa75967a1a5e40 加工作樹的 sender.distribution packet 和完整流程 R、T、V，對照 docs/flows/contracts.md、windows-docker-contract.md、docs/deployment/installation.md 第 1 至 128 行及 tests/test_windows_sender_profile.py 第 11 至 137、723 至 728 行。",
+    "讀取 Dockerfile、docker-compose.linux.yml、docker-compose.source.yml、scripts/source_docker.py 的 _validate_source_compose 和 activate。以文件所列 /host-root 唯讀掛載和 FILESYSTEM_HOST_ROOT 製作暫存覆寫，實際通過 Docker Compose 設定解析與安裝器的覆寫檢查。",
+    "逐項比對 Dockerfile.source 第 1 行、wifi_portal/Dockerfile 第 1 至 2 行及 docker-compose.yml 第 76、97 行與四份映像索引，均有 linux/amd64 和 linux/arm64。pc-compose.log 的 broker、web 名稱保留完整 digest。pc-build.log 和 wifi-build.log 均已匯出映像。",
+    "覆核 orca.yaml verify 所執行的 make check，Ruff 通過，pytest 942 通過、20 略過。另以 Python 3.11.15 重跑的 109 項均通過，含 Windows full 和 ESP 測試及來源與編譯版 Compose 選擇測試。"
+  ],
+  "limitations": [
+    "一般用途的 docker-compose.yml 與 wifi_portal/Dockerfile 位於這份流程清單外，已另行比對變更。未啟動 broker 或網頁服務，未驗證公開發行。"
+  ]
+}

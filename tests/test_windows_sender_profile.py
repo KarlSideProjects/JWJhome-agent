@@ -718,3 +718,11 @@ def test_gpu_load_selection_real_amd_b660m_dump():
     assert amd_usage() == 100.0
     next(sensor for sensor in sensors if sensor.Name == "GPU Core").Value = 80.0
     assert amd_usage() == 80.0
+
+
+def test_windows_full_filesystems_snapshot_is_not_in_esp():
+    module = _import_agent_sender_windows()
+    sample = [{"mount": "C:\\", "total_bytes": 100, "free_bytes": 25}]
+    module.metrics["filesystems"] = sample
+    assert module.build_full_payload(now_ts=1)["filesystems"] == sample
+    assert "filesystems" not in module.build_esp_payload(now_ts=1)

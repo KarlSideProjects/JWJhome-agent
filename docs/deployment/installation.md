@@ -120,3 +120,9 @@ Get-CimInstance Win32_Process |
   Where-Object { $_.CommandLine -match 'hwmonitor_mqtt\.agents\.agent_sender_(windows|async)' -or $_.CommandLine -match 'start_windows_sender\.ps1' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 ```
+
+### 主機磁碟容量
+
+Full 訊息的 `filesystems` 每 30 秒背景採樣；尚未取得、無法確認或讀取失敗時為 `null`，並非零容量。Windows 僅回報固定磁碟代號（最多 26 個）；原生 Linux/PVE 僅回報可確認為本機磁碟的根目錄。網路磁碟、其他掛載點與不可識別的檔案系統不回報；不傳送磁碟裝置名稱或個人目錄。ESP 不含此欄位。
+
+Docker 預設無法讀取主機根目錄容量，不會把容器 overlay 當成主機。管理員可在主機根檔案系統建立專用空目錄，例如 `/var/lib/hwmonitor-filesystem-probe`，先用 `df /var/lib/hwmonitor-filesystem-probe /` 確認兩者位於同一檔案系統。在 Compose override 的 `sys_agent` 加入唯讀 bind `/var/lib/hwmonitor-filesystem-probe:/host-root:ro` 與環境變數 `FILESYSTEM_HOST_ROOT: /host-root`，重新建立容器後才會嘗試採樣。維持該目錄為空，避免將其他內容暴露給容器；採樣只送出容量與 `/`。若目錄位於其他檔案系統，數值會代表該檔案系統；未知類型或無法辨識的來源仍為 `null`。

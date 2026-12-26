@@ -1,0 +1,16 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "548c6a4fda00f8f68194c35f7e0804c3c9eea2a02ac9ddff84c27b2f066b2a2f",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "容量採樣獨立於 guest 與 SMART 快照。在原生模式，採集端比對 PID 1 和自己的根裝置，再篩選本機檔案系統，無法判定時回報 null。採樣不改變快照權限、觀測時間、過期判斷或部分失敗時保留警報的行為。",
+  "findings": [],
+  "evidence": [
+    "核對 6cb2ae30bebaae6df937fc929c5a9448cf589c23 至 400f355b743fd9f0531166766faa75967a1a5e40 加工作樹的 sender.pve-local packet、docs/flows/sender.pve-local.mmd 全圖、E 的新增對應、contracts.md 的原生 PVE 契約及 docs/deployment/installation.md 第 124 至 128 行。",
+    "讀取 hwmonitor_mqtt/collectors/filesystems.py 第 1 至 47 行、agents/agent_sender_async.py 第 73 至 115、758 至 834、979 至 1056 行與 collectors/smart.py 第 38 至 96 行。確認兩個獨立快照用戶端、容量背景工作和 full payload 區分開來，既有過大訊息處理順序維持不變。",
+    "Python 3.11.15 的 109 項複測均通過，包含 tests/test_filesystems.py 全部三例、test_pve_snapshot.py 第 37 至文件結尾、test_esp_sender_profile.py、test_jwjhome_contract.py 和 tests/fixtures/jwjhome-full-v1.json。另以例外測試確認容量失敗不覆寫 SMART 狀態。"
+  ],
+  "limitations": [
+    "根裝置相同和不同、快照過期與部分失敗均以測試資料驗證，未在實體 PVE 主機驗收。"
+  ]
+}

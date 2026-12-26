@@ -1,0 +1,17 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "805838e337f2e4fdc573f3de762b673ce5fad0c2db20757bc44ff24666f21fa8",
+  "reviewer": "codex:/root/pc_final_review",
+  "verdict": "pass",
+  "findings": [],
+  "rationale": "原生 PVE 的 systemd mount namespace 不再被直接排除，改以 PID 1 與本身根掛載的裝置識別確認；Docker 採樣需明確設定，失敗時回報 null，未見本次範圍內尚未解決的不一致。",
+  "evidence": [
+    "基準 400f355b743fd9f0531166766faa75967a1a5e40；工作樹候選 /tmp/pc2-live.diff SHA-256 2c89c9ebc9d961454df026ad00347d5a380cbeb756499198611d858c19f077f7，含未追蹤新檔。",
+    "沿用初審直接差異、五項流程、共用及 Windows Docker 契約、PVE unit、sender 與 SMART 原始碼之閱讀；本次複核 collectors/filesystems.py:1-47、tests/test_filesystems.py:1-47、docs/deployment/installation.md:124-128 和 PVE 流程變動。",
+    "新測試模擬隔離 namespace 但根裝置相同與裝置不同，另含 Docker 明確掛載及 Windows 固定磁碟測試。/tmp/pc2-live-test.log 記錄指定六個測試模組共 99 passed；本次未自行重跑。",
+    "以五份 pc2 packet 的候選 SHA-256 比對各輸入實際檔案，未見不符；圖譜已過期，判斷依直接讀取的來源。"
+  ],
+  "limitations": [
+    "未在真實 PVE systemd、Windows 或 Docker 環境驗證，也未驗證實體硬體；新隔離測試以模擬 mountinfo 為基礎。"
+  ]
+}

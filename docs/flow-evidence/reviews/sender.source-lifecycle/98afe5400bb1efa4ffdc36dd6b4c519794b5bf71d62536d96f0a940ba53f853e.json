@@ -1,0 +1,17 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "98afe5400bb1efa4ffdc36dd6b4c519794b5bf71d62536d96f0a940ba53f853e",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "以 master 為基準時，同時涵蓋 MQTT 設定重試、Python 映像鎖定與 full 容量。互動式輸入只重問錯誤欄位，非互動錯誤會停止。既有 Linux 和 PVE 設定會保留，Windows 只在確認後替換。新映像仍由來源 Compose 選取，舊容器復原使用原先保留的映像。",
+  "findings": [],
+  "evidence": [
+    "比對 6cb2ae30bebaae6df937fc929c5a9448cf589c23 至 400f355b743fd9f0531166766faa75967a1a5e40 加工作樹，重建差異含未追蹤採集器與測試，SHA-256 為 7b2b5392c410b926b3f4c8e224678c7d784df3dda373f275601e746b8a2018e8。核對 sender.source-lifecycle 全圖 G、AD、J、N、P、sender.distribution、sender.pve-local 與共享契約。",
+    "讀取 bootstrap-source.ps1 第 1 至 354 行、scripts/windows/activate_source.ps1 第 80 至 164 行、scripts/source_config.py、source_linux_install.py、source_deploy.py 與 source_docker.py。對照 tests/test_source_config.py 和 tests/test_windows_source_bootstrap.py，確認 1883 預設值、轉向輸入拒絕、設定保留與失敗還原。另實測 Linux 和 PVE 於密碼輸入取消均未建檔。",
+    "Dockerfile.source 第 1 至 12 行對應 python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d，索引列有 linux/amd64 及 linux/arm64。tests/test_source_install.py 第 15 至 37 行的檢查在浮動標籤失敗，鎖定後兩例通過。pc-build.log 匯出 sha256:023ee5731c10cb9a9aa226f4559c1099b5ff1249f55fe76e567357fcbb94d361。",
+    "比對 docs/deployment/installation.md 第 124 至 128 行、collectors/filesystems.py 全文、agent_sender_windows.py 第 1021 至 1090、1239 至 1342 行與 agent_sender_async.py 第 758 至 834、979 至 1056 行。Python 3.11.15 和 PowerShell 7 的相關複測 109 項通過，包含 full 與 ESP、契約範例、設定與啟動失敗復原。make check 紀錄為 942 通過、20 略過。"
+  ],
+  "limitations": [
+    "未在 Windows PowerShell 5.1、ARM64 或完整 PVE 虛擬機重裝。映像 digest 限定基底，無法保證 apt 來源日後不變。"
+  ]
+}
