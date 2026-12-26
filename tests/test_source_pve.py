@@ -386,11 +386,12 @@ def test_pve_guard_rechecks_immediately_before_service_start(monkeypatch):
 def test_pve_only_allows_disabled_migration_backup(state, policy, allowed):
     def run(args):
         if args[:2] == ['docker', 'ps']:
-            row = {'ID': 'migration', 'Names': 'sys-agent-before-native', 'Image': 'old',
+            row = {'ID': 'a' * 64, 'Names': 'sys-agent-before-native', 'Image': 'old',
                    'Command': '/app/sender', 'Labels': ''}
             return subprocess.CompletedProcess(args, 0, json.dumps(row), '')
         data = {'Status': state, 'Running': state == 'running', 'Pid': 123 if state == 'running' else 0}
-        return subprocess.CompletedProcess(args, 0, json.dumps(data) + ' ' + json.dumps(policy), '')
+        backup = {'Id': 'a' * 64, 'Name': '/sys-agent-before-native', 'State': data, 'RestartPolicy': policy}
+        return subprocess.CompletedProcess(args, 0, json.dumps(backup), '')
 
     if allowed:
         source_sender.require_containers(run, pve=True)
@@ -419,11 +420,7 @@ def legacy_backup(monkeypatch):
             return subprocess.CompletedProcess(args, 0, json.dumps(row), '')
         if args[:2] == ['docker', 'inspect']:
             assert args[2] == row['ID']
-            if args[-1].startswith('{{json .State}}'):
-                output = json.dumps(backup['State']) + ' ' + json.dumps(backup['RestartPolicy'])
-            else:
-                output = json.dumps(backup)
-            return subprocess.CompletedProcess(args, 0, output, '')
+            return subprocess.CompletedProcess(args, 0, json.dumps(backup), '')
         assert args == ['docker', 'update', '--restart=no', container_id]
         if after_update.get('fail'):
             return subprocess.CompletedProcess(args, 1, '', 'private Docker error')

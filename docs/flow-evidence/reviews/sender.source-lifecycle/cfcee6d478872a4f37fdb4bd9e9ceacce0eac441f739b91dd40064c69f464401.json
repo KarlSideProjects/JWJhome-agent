@@ -1,0 +1,17 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "cfcee6d478872a4f37fdb4bd9e9ceacce0eac441f739b91dd40064c69f464401",
+  "reviewer": "Codex 獨立審查員 backup_review",
+  "verdict": "pass",
+  "rationale": "只有已辨識的 PVE 原生升級能在準備階段修正舊備份。首次安裝、一般 Linux、啟動及復原仍拒絕未停用重啟的備份。變更不移除 MQTT 設定，也不會重新啟動備份。",
+  "findings": [],
+  "evidence": [
+    "基準 44024a19c59031ca10dc9a54857650bdb46f7b8f，候選樹 ca1ac0e3982d23de3c8413b40fda3a7a03d244d5。已核對流程封包、直接差異與 docs/flows/contracts.md 1–17。",
+    "docs/flows/sender.source-lifecycle.mmd 1–64、sender.distribution.mmd 1–55、sender.pve-local.mmd 1–28、docs/deployment/installation.md 1–133。核對 bootstrap-source.sh 284–304、scripts/source_linux_install.py 1–61、source_deploy.py 1–73、source_docker.py 90–98。",
+    "scripts/source_pve.py 1–358、scripts/source_sender.py 1–179、tests/test_source_pve.py 1–544。核對本機 Docker 限制、預檢及重查、單一穩定程序和失敗復原。Docker 測試紀錄確認重複檢查安全，原備份 ID 不變，重啟次數為零。",
+    "候選測試紀錄顯示 Python 3.11 的 Orca verify、3.13 的 make check 各通過 1004 項、略過 21 項，兩版 Ruff 均通過。"
+  ],
+  "limitations": [
+    "核對候選測試紀錄與模擬的 PVE 啟動流程，未驗證正式下載、實機重裝或 MQTT 實際收訊。"
+  ]
+}

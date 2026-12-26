@@ -880,12 +880,12 @@
     {
       "path": "scripts/source_pve.py",
       "kind": "file",
-      "md5": "ac3cea4a0b4287f197aa5b78e69e580c"
+      "md5": "d476d4452af156457b2d8ea2dae37487"
     },
     {
       "path": "scripts/source_sender.py",
       "kind": "file",
-      "md5": "fc0a5c60b1f194ef22fa6058c59d1271"
+      "md5": "319f003731a651851694ced55f370257"
     },
     {
       "path": "scripts/windows/activate_source.ps1",
@@ -940,7 +940,7 @@
     {
       "path": "tests/test_source_pve.py",
       "kind": "file",
-      "md5": "8e9965c4c803173fc533f6757a420f83"
+      "md5": "43d4d35014df8475792204a9e0a70cf3"
     },
     {
       "path": "tests/test_windows_source_activation.py",
@@ -4634,6 +4634,41 @@
       "reviewer": "Codex /root/official_review",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/96d4d9157e6dc88223c29bc126a35458e2967811116f4fc89834f485d6975151.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "e013ec3da8ad224d2ff78232c918b29c629e5b71d46ae103204b196d7704dcda",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u54e1 backup_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/e013ec3da8ad224d2ff78232c918b29c629e5b71d46ae103204b196d7704dcda.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "6ff9ffeabf3f76180652a01e6eb369812c8c2f613a9a3f01dc6ae08d6d2b6cd3",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u54e1 backup_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/6ff9ffeabf3f76180652a01e6eb369812c8c2f613a9a3f01dc6ae08d6d2b6cd3.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "2a9028d8163882d8d15c9cb9fd197f77df0594e89021a246ce89bfaaff27bcc6",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u54e1 backup_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/2a9028d8163882d8d15c9cb9fd197f77df0594e89021a246ce89bfaaff27bcc6.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "3f73365d06ce8c7ce1502f417e672e650965b12bc5620d1565976b56c2abde47",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u54e1 backup_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/3f73365d06ce8c7ce1502f417e672e650965b12bc5620d1565976b56c2abde47.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "cfcee6d478872a4f37fdb4bd9e9ceacce0eac441f739b91dd40064c69f464401",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u54e1 backup_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/cfcee6d478872a4f37fdb4bd9e9ceacce0eac441f739b91dd40064c69f464401.json"
     }
   ],
   "policy_inputs": [

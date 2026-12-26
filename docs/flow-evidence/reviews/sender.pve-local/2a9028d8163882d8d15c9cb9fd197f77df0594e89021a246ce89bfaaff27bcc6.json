@@ -1,0 +1,18 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "2a9028d8163882d8d15c9cb9fd197f77df0594e89021a246ce89bfaaff27bcc6",
+  "reviewer": "Codex 獨立審查員 backup_review",
+  "verdict": "pass",
+  "rationale": "既有服務、主機程序和容器清單檢查通過後，才依完整 ID 修改已退出且符合舊版命令與服務名稱的備份。寫入後再次核對，失敗時不啟動第二份 sender。復原會保留停用重啟的設定。",
+  "findings": [],
+  "evidence": [
+    "基準 44024a19c59031ca10dc9a54857650bdb46f7b8f，候選樹 ca1ac0e3982d23de3c8413b40fda3a7a03d244d5。已核對流程封包、直接差異與 docs/flows/contracts.md 1–17。",
+    "docs/flows/sender.pve-local.mmd 1–28、docs/deployment/installation.md 1–133、scripts/source_pve.py 1–358、scripts/source_sender.py 1–179、tests/test_source_pve.py 1–544。核對舊服務停止、快照及執行環境備份、失敗復原及重啟前檢查。",
+    "舊版兩個命令格式的測試均重現衝突。候選測試涵蓋不符身分、執行中、更新失敗、讀回事後變動及啟動失敗。真 Docker 搭配模擬 systemd 的紀錄顯示原 ID、MQTT 設定保留，容器保持 exited、PID 0、no。",
+    "另以記憶體模擬在合法備份後接其他 sender 或損壞清單，兩者都只執行 ps、inspect，未呼叫 update。",
+    "候選測試紀錄顯示 Python 3.11 的 Orca verify、3.13 的 make check 各通過 1004 項、略過 21 項，兩版 Ruff 均通過。"
+  ],
+  "limitations": [
+    "真 Docker 測試使用隔離的 Python 容器並替換回傳名稱，systemd 和程序檢查採模擬，未驗證 PVE 實機或外部工具同時啟動容器的情況。"
+  ]
+}

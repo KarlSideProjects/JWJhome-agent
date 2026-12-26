@@ -1,0 +1,17 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "3f73365d06ce8c7ce1502f417e672e650965b12bc5620d1565976b56c2abde47",
+  "reviewer": "Codex 獨立審查員 backup_review",
+  "verdict": "pass",
+  "rationale": "只有相依的 PVE 升級流程改動。快照來源選擇、資料格式與部分失敗時保留舊警報及時間的邏輯不變。",
+  "findings": [],
+  "evidence": [
+    "基準 44024a19c59031ca10dc9a54857650bdb46f7b8f，候選樹 ca1ac0e3982d23de3c8413b40fda3a7a03d244d5。已核對流程封包、直接差異與 docs/flows/contracts.md 1–17。",
+    "docs/flows/sender.smart-discovery.mmd 1–36、sender.pve-local.mmd 1–28、hwmonitor_mqtt/collectors/smart.py 38–96。變更集中在升級前的容器檢查，未改動 SMART 讀取端。",
+    "scripts/source_pve.py 160–358 與 tests/test_source_pve.py 260–326 顯示升級保留原快照和計時器狀態，失敗時嘗試回復或移除本次新建項目。",
+    "候選測試紀錄顯示 Python 3.11 的 Orca verify、3.13 的 make check 各通過 1004 項、略過 21 項，兩版 Ruff 均通過。"
+  ],
+  "limitations": [
+    "僅審查本次升級與快照讀取的交界，未驗證實體磁碟或感測器。"
+  ]
+}

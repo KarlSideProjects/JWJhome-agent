@@ -57,6 +57,14 @@ HTTPS 連線必須通過設定 CA 的信任鏈與主機名稱驗證。[Python 3.
 
 ### 從舊 Docker sender 遷移到 PVE 原生服務
 
+**已完成遷移的主機直接執行上方安裝指令即可。** 舊版步驟可能留下已停止、重啟策略仍為 `unless-stopped` 的 `sys-agent-before-native`。更新既有 PVE 原生服務時，安裝器會核對本機備份容器的識別碼、名稱、Compose 服務 `sys_agent`、啟動命令與退出狀態。確認符合舊版格式後，才將這個備份的重啟策略改成 `no`，再讀回確認。備份會保留，即使更新失敗也不會恢復自動重啟。
+
+若出現 `conflicting sender container: sys-agent-before-native`，請先檢查備份。若仍在執行或來源不明，請勿刪除、改名或另啟一份 sender。
+
+```bash
+docker -H unix:///var/run/docker.sock inspect -f '{{.State.Status}} {{.State.Pid}} {{.HostConfig.RestartPolicy.Name}} {{index .Config.Labels "com.docker.compose.service"}} {{.Path}}' sys-agent-before-native
+```
+
 僅限從 Docker 遷移到 PVE 原生服務，原生服務更新不需要這一步。先確認該容器是要淘汰的 sender，記下它的重啟原則並停用任何會重新建立它的外部排程，再以 root 執行。以下步驟尚待 PVE 實機重裝驗證。此步驟會暫停舊監控；保留舊容器作為回復備份，不影響 CT／VM：
 
 ```bash

@@ -1,0 +1,17 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "6ff9ffeabf3f76180652a01e6eb369812c8c2f613a9a3f01dc6ae08d6d2b6cd3",
+  "reviewer": "Codex 獨立審查員 backup_review",
+  "verdict": "pass",
+  "rationale": "安裝指南清楚區分既有原生服務升級與首次 Docker 遷移。自動處理只停用已確認備份的重啟設定，保留容器與人工回復方式。",
+  "findings": [],
+  "evidence": [
+    "基準 44024a19c59031ca10dc9a54857650bdb46f7b8f，候選樹 ca1ac0e3982d23de3c8413b40fda3a7a03d244d5。已核對流程封包、直接差異與 docs/flows/contracts.md 1–17。",
+    "docs/flows/sender.distribution.mmd 1–55、docs/deployment/installation.md 1–133、bootstrap-source.sh 284–304，原名 sys-agent 仍會擋下安裝。",
+    "舊版 a7928c9 的安裝指南只停止並改名，docker-compose.pve.yml 仍設 unless-stopped。對照 scripts/source_pve.py 110–145、scripts/source_sender.py 123–179 及 Docker 測試紀錄，保留原 ID 且讀回 exited、PID 0、no。",
+    "候選測試紀錄顯示 Python 3.11 的 Orca verify、3.13 的 make check 各通過 1004 項、略過 21 項，兩版 Ruff 均通過。"
+  ],
+  "limitations": [
+    "檢查的是候選來源和測試紀錄，未從正式網址安裝或在 PVE 實機驗收。"
+  ]
+}

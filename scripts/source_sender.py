@@ -120,10 +120,31 @@ def require_units(run, *, pve=False):
                 raise RuntimeError(f'conflicting sender unit: {fields[0]}')
 
 
-def require_containers(run, allowed_id=None, *, pve=False):
+def _stopped_migration_backup(run, container_id, name):
+    result = run(['docker', 'inspect', container_id, '--type=container', '--format',
+                  '{"Id":{{json .Id}},"Name":{{json .Name}},"State":{{json .State}},'
+                  '"RestartPolicy":{{json .HostConfig.RestartPolicy.Name}},'
+                  '"Service":{{json (index .Config.Labels "com.docker.compose.service")}},'
+                  '"Path":{{json .Path}},"Args":{{json .Args}}}'])
+    if result.returncode:
+        return None
+    try:
+        backup = json.loads(result.stdout)
+        state = backup['State']
+        if (backup['Id'] == container_id and backup['Name'] == '/' + name
+                and state['Status'] == 'exited' and state['Running'] is False
+                and type(state['Pid']) is int and state['Pid'] == 0):
+            return backup
+    except (KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
+def require_containers(run, allowed_id=None, *, pve=False, disable_legacy_backup_restart=False):
     result = run(['docker', 'ps', '--all', '--no-trunc', '--format', '{{json .}}'])
     if result.returncode:
         raise RuntimeError('cannot check Docker sender conflicts')
+    legacy_backup = None
     for line in result.stdout.splitlines():
         try:
             row = json.loads(line)
@@ -133,19 +154,26 @@ def require_containers(run, allowed_id=None, *, pve=False):
                 raise ValueError
         except (KeyError, TypeError, ValueError) as error:
             raise RuntimeError('invalid Docker sender inventory') from error
-        if pve and name == 'sys-agent-before-native':
-            backup = run(['docker', 'inspect', container_id, '--format',
-                          '{{json .State}} {{json .HostConfig.RestartPolicy.Name}}'])
-            try:
-                state, policy = backup.stdout.strip().rsplit(' ', 1)
-                state = json.loads(state)
-                if (not backup.returncode and state['Status'] == 'exited' and state['Running'] is False
-                        and state['Pid'] == 0 and json.loads(policy) == 'no'):
-                    continue
-            except (KeyError, TypeError, ValueError):
-                pass
+        if pve and name == 'sys-agent-before-native' and re.fullmatch(r'[0-9a-f]{64}', container_id):
+            backup = _stopped_migration_backup(run, container_id, name)
+            if backup and backup.get('RestartPolicy') == 'no':
+                continue
+            if (disable_legacy_backup_restart and backup and backup.get('RestartPolicy') == 'unless-stopped'
+                    and backup.get('Service') == 'sys_agent' and (backup.get('Path'), backup.get('Args')) in
+                    (('python', ['-m', SENDER_MODULE]), ('/app/sender', []))):
+                legacy_backup = container_id, name, backup
+                continue
         if container_id != allowed_id and (
                 SENDER_NAME.search(' '.join((name, image, command)))
                 or '/app/sender' in command
                 or 'com.docker.compose.service=sys_agent' in labels):
             raise RuntimeError(f'conflicting sender container: {name}')
+    if legacy_backup is not None:
+        container_id, name, backup = legacy_backup
+        result = run(['docker', 'update', '--restart=no', container_id])
+        if result.returncode:
+            raise RuntimeError(f'conflicting sender container: {name} (cannot disable Docker restart policy)')
+        updated = _stopped_migration_backup(run, container_id, name)
+        if (updated is None or updated.get('RestartPolicy') != 'no'
+                or any(updated.get(key) != backup[key] for key in ('Service', 'Path', 'Args'))):
+            raise RuntimeError(f'conflicting sender container: {name} (cannot verify stopped backup with restart disabled)')
