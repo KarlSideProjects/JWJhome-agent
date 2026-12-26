@@ -1,0 +1,19 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "dcb3935e44cd4a6d15d8f20beb5e387aa252ae5b8c9c3957a38ff39230e2cf0a",
+  "reviewer": "Codex 獨立審查代理 old_cmd_review",
+  "verdict": "pass",
+  "rationale": "只有已辨識的原生升級能改動符合條件的已退出備份。先確認完整 ID、名稱、狀態、服務標籤和精確命令，掃完其他容器後才關閉自動重啟並依原 ID 複查。遇到衝突會在停舊服務前中止，回復亦不會重開備份。",
+  "findings": [],
+  "evidence": [
+    "基準 e101add2e28445ef05629d13116b0c7d4da86b60，候選索引樹 d690e82d0257c381a4f9a26d2d36113639882924。已核對該流程的輸入摘要與實際檔案。",
+    "docs/flows/sender.pve-local.mmd:1–28、contracts.md:17、scripts/source_sender.py:1–195 和 scripts/source_pve.py:1–358 涵蓋預檢、啟用、穩定性與復原。",
+    "tests/test_source_pve.py:1–572 涵蓋三種命令、額外參數、檢查錯誤與遮蔽、更新後狀態改變、服務和快照復原。red.log 中舊腳本案例失敗，old-command.log 重現 prepare 中止。",
+    "old-command.py、check-pve.py 與 docker-legacy.log、docker-module.log 證實兩種 Python 命令在隔離 Docker 均維持原 ID、exited、PID 0、重啟策略 no，重複檢查通過。",
+    "依 Makefile:3–6 和 .github/workflows/ci.yml 的測試矩陣，核讀 verify.log 與 py313.log。Python 3.11 和 3.13 的 Ruff 均通過，pytest 各 1009 通過、21 跳過。"
+  ],
+  "limitations": [
+    "容器是真實 Docker，備份名稱經對應，原生服務和程序檢查使用替身，未驗收實體 PVE。",
+    "審查依據為候選原始碼與已執行的本機紀錄，未查遠端 CI。"
+  ]
+}

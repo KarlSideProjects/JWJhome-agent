@@ -1,0 +1,18 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "7d20e659153a636e7aad3a18d7c8139932dd99d8366b79f10ded28ca9c8d1a5a",
+  "reviewer": "Codex 獨立審查代理 old_cmd_review",
+  "verdict": "pass",
+  "rationale": "唯一直接變更是共用安裝說明。辨識舊容器的 /app/sender 只供來源升級檢查，不會啟動編譯版或改動原有編譯版安裝、取消與回復流程。",
+  "findings": [],
+  "evidence": [
+    "基準 e101add2e28445ef05629d13116b0c7d4da86b60，候選索引樹 d690e82d0257c381a4f9a26d2d36113639882924。已核對該流程的輸入摘要與實際檔案。",
+    "docs/flows/sender.compiled-lifecycle.mmd:1–62、sender.distribution.mmd:1–55、sender.build.mmd:1–40 和 contracts.md:3–11 區分兩套安裝入口。",
+    "docs/deployment/installation.md:15–83 搭配 scripts/source_sender.py:165–195 及 tests/test_source_pve.py:440–458，確認編譯命令只接受空參數，升級失敗不會重開備份。",
+    "依 Makefile:3–6 和 .github/workflows/ci.yml 的測試矩陣，核讀 verify.log 與 py313.log。Python 3.11 和 3.13 的 Ruff 均通過，pytest 各 1009 通過、21 跳過。"
+  ],
+  "limitations": [
+    "未製作或發行編譯套件，編譯版命令由模擬資料驗證。",
+    "審查依據為候選原始碼與已執行的本機紀錄，未查遠端 CI。"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "da582b4a637daa80a1111b9e9c129430f24ad3f8c89944e25befeda53992c8c7",
+  "reviewer": "Codex 獨立審查代理 old_cmd_review",
+  "verdict": "pass",
+  "rationale": "影響來自 PVE 安裝預檢。快照與計時器在失敗時仍有回復路徑，未變更 SMART 來源選擇、資料處理或錯誤狀態。",
+  "findings": [],
+  "evidence": [
+    "基準 e101add2e28445ef05629d13116b0c7d4da86b60，候選索引樹 d690e82d0257c381a4f9a26d2d36113639882924。已核對該流程的輸入摘要與實際檔案。",
+    "docs/flows/sender.smart-discovery.mmd:1–36 的 Y、sender.pve-local.mmd:1–28 的 C–K 和 contracts.md:17 界定快照依賴。比對兩版輸入，SMART 直接輸入均相同。",
+    "scripts/source_pve.py:144–228、231–358 與 tests/test_source_pve.py:263–331 涵蓋既有快照與排程復原、移除新建快照及單元。scripts/source_sender.py:123–195 僅處理容器預檢。",
+    "依 Makefile:3–6 和 .github/workflows/ci.yml 的測試矩陣，核讀 verify.log 與 py313.log。Python 3.11 和 3.13 的 Ruff 均通過，pytest 各 1009 通過、21 跳過。"
+  ],
+  "limitations": [
+    "復原使用模擬快照，未驗證實體磁碟感測值。",
+    "審查依據為候選原始碼與已執行的本機紀錄，未查遠端 CI。"
+  ]
+}

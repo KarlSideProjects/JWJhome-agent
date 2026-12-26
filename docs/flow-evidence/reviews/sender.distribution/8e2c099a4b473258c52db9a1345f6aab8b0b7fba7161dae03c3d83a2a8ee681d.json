@@ -1,0 +1,18 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "8e2c099a4b473258c52db9a1345f6aab8b0b7fba7161dae03c3d83a2a8ee681d",
+  "reviewer": "Codex 獨立審查代理 old_cmd_review",
+  "verdict": "pass",
+  "rationale": "安裝指南補列歷史命令與診斷方式。原生服務更新仍走官方來源入口，首次從 Docker 遷移須先處理舊容器，兩者的操作和回復說明一致。",
+  "findings": [],
+  "evidence": [
+    "基準 e101add2e28445ef05629d13116b0c7d4da86b60，候選索引樹 d690e82d0257c381a4f9a26d2d36113639882924。已核對該流程的輸入摘要與實際檔案。",
+    "docs/flows/sender.distribution.mmd:1–55、contracts.md:3–11、docs/deployment/installation.md:1–133 與 bootstrap-source.sh:283–304 的入口及互斥條件一致。",
+    "b928359 的 Dockerfile:20–25 確認歷史命令。old-command.py 取用指南的診斷指令，docker-legacy.log 顯示 old，未輸出原始參數。",
+    "依 Makefile:3–6 和 .github/workflows/ci.yml 的測試矩陣，核讀 verify.log 與 py313.log。Python 3.11 和 3.13 的 Ruff 均通過，pytest 各 1009 通過、21 跳過。"
+  ],
+  "limitations": [
+    "診斷使用隔離容器與名稱對應，未從正式網址重裝。",
+    "審查依據為候選原始碼與已執行的本機紀錄，未查遠端 CI。"
+  ]
+}
