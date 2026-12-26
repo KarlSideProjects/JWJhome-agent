@@ -1,15 +1,13 @@
+[CmdletBinding(DefaultParameterSetName = 'Install')]
 param(
     [Parameter(Mandatory = $true)][string]$ProjectRoot,
-    [Parameter(Mandatory = $true)][string]$StagedSource,
-    [Parameter(Mandatory = $true)][string]$Source,
-    [string]$StagedEnv = ''
+    [Parameter(Mandatory = $true, ParameterSetName = 'Install')][string]$StagedSource,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Install')][string]$Source,
+    [Parameter(ParameterSetName = 'Install')][string]$StagedEnv = '',
+    [Parameter(Mandatory = $true, ParameterSetName = 'Doctor')][switch]$Doctor
 )
 $ErrorActionPreference = 'Stop'
-if ($Source -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid source commit.' }
-foreach ($required in @('hwmonitor_mqtt', 'scripts/windows/install_windows_sender_task.ps1',
-        'scripts/windows/start_windows_sender.ps1', 'pyproject.toml', 'uv.lock', 'install.sh', '.python-version', 'README.md')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $StagedSource $required))) { throw 'Staged source is incomplete.' }
-}
+$marker = Join-Path $ProjectRoot '.hwmonitor-mqtt-bootstrap'
 $taskName = 'HWMonitorMQTTSender'
 $taskPath = '\'
 $sourceLauncher = Join-Path $ProjectRoot 'scripts/windows/start_windows_sender.ps1'
@@ -33,7 +31,8 @@ function Test-TaskArgument($Arguments, $Name, $Value) {
 function Get-StandardTask {
     param([switch]$CheckOtherLaunchers)
     $task = $null
-    $tasks = @(Get-ScheduledTask)
+    try { $tasks = @(Get-ScheduledTask) }
+    catch { throw 'Cannot inspect Windows scheduled tasks.' }
     $standard = @($tasks | Where-Object TaskName -eq $taskName)
     if ($standard.Count -gt 1 -or ($standard.Count -eq 1 -and $standard[0].TaskPath -ne $taskPath)) {
         throw "Refusing unrecognized scheduled task: $taskName"
@@ -60,12 +59,14 @@ function Get-StandardTask {
         foreach ($other in $tasks) {
             if ($other.TaskName -eq $taskName) { continue }
             if ("$($other.TaskName) $($other.Actions.Execute) $($other.Actions.Arguments) $($other.Actions.WorkingDirectory)" -match $senderReference) {
-                throw "Another sender scheduled task exists: $($other.TaskPath)$($other.TaskName)"
+                throw 'Another sender scheduled task exists.'
             }
         }
-        foreach ($entry in @(Get-CimInstance -ClassName Win32_Service) + @(Get-CimInstance -ClassName Win32_StartupCommand)) {
+        try { $startup = @(Get-CimInstance -ClassName Win32_Service) + @(Get-CimInstance -ClassName Win32_StartupCommand) }
+        catch { throw 'Cannot inspect Windows services and startup entries.' }
+        foreach ($entry in $startup) {
             if ("$($entry.Name) $($entry.DisplayName) $($entry.PathName) $($entry.Command)" -match $senderReference) {
-                throw "Another sender service or startup entry exists: $($entry.Name)"
+                throw 'Another sender service or startup entry exists.'
             }
         }
         $docker = Get-Command docker.exe -CommandType Application -ErrorAction SilentlyContinue
@@ -73,11 +74,12 @@ function Get-StandardTask {
             $preference = $ErrorActionPreference
             try {
                 $ErrorActionPreference = 'Continue'
-                $containers = & $docker.Source --host npipe:////./pipe/docker_engine --tls=false --tlsverify=false ps -a --no-trunc --format '{{.Names}} {{.Image}} {{.Command}}' 2>$null
+                $containers = & $docker.Source --host npipe:////./pipe/docker_engine --tls=false --tlsverify=false ps -a --no-trunc --format '{{.Names}} {{.Image}} {{.Command}} {{.Labels}}' 2>$null
                 $dockerExit = $LASTEXITCODE
-            } finally { $ErrorActionPreference = $preference }
+            } catch { throw 'Cannot inspect the local Docker daemon.' }
+            finally { $ErrorActionPreference = $preference }
             if ($dockerExit -ne 0) { throw 'Cannot inspect the local Docker daemon.' }
-            if ($containers -match ($senderReference + '|/app/sender(?:\s|"|$)')) {
+            if ($containers -match ($senderReference + '|(?:^|[\s"])/app/(?:sender|agent\.py)(?:\s|"|$)|(?:^|[\s,])com\.docker\.compose\.service=sys_agent(?:,|$)')) {
                 throw 'Another sender container exists in local Docker.'
             }
         }
@@ -86,7 +88,8 @@ function Get-StandardTask {
 }
 
 function Get-SenderProcesses {
-    $processes = @(Get-CimInstance -ClassName Win32_Process)
+    try { $processes = @(Get-CimInstance -ClassName Win32_Process) }
+    catch { throw 'Cannot inspect sender processes.' }
     if (-not $processes.Count) { throw 'Cannot inspect sender processes.' }
     foreach ($process in $processes) {
         if ($process.ProcessId -eq $PID) { continue }
@@ -107,17 +110,21 @@ function Get-SenderProcesses {
 }
 
 function Get-TaskEngineIds {
-    $scheduler = New-Object -ComObject 'Schedule.Service'
-    $scheduler.Connect()
-    $folder = $scheduler.GetFolder($taskPath)
-    $registered = $folder.GetTask($taskName)
-    $instances = $registered.GetInstances(0)
-    if ($instances.Count -gt 1) { throw 'The sender task has multiple running instances.' }
-    if ($instances.Count -eq 1) {
-        $instances.Item(1).EnginePID
-        # Current Windows can launch executable actions directly from the Schedule service.
-        (Get-CimInstance -ClassName Win32_Service -Filter "Name = 'Schedule'").ProcessId
+    try {
+        $scheduler = New-Object -ComObject 'Schedule.Service'
+        $scheduler.Connect()
+        $folder = $scheduler.GetFolder($taskPath)
+        $registered = $folder.GetTask($taskName)
+        $instances = $registered.GetInstances(0)
+        if ($instances.Count -eq 1) {
+            $instances.Item(1).EnginePID
+            # Current Windows can launch executable actions directly from the Schedule service.
+            (Get-CimInstance -ClassName Win32_Service -Filter "Name = 'Schedule'").ProcessId
+        }
+    } catch {
+        throw 'Cannot inspect sender task instances.'
     }
+    if ($instances.Count -gt 1) { throw 'The sender task has multiple running instances.' }
 }
 
 function Get-TaskProcessChain($Task, $Processes) {
@@ -156,6 +163,45 @@ function Get-TaskProcessChain($Task, $Processes) {
 
 function Assert-NoSender {
     if (@(Get-SenderProcesses).Count) { throw 'Another sender process is present. No sender was started.' }
+}
+
+function Get-VerifiedSourceSender {
+    $task = Get-StandardTask -CheckOtherLaunchers
+    if (-not $task -or $task.State -ne 'Running' -or -not (Test-TaskArgument $task.Actions[0].Arguments 'File' $sourceLauncher)) {
+        throw 'The source sender task is not running.'
+    }
+    $senders = @(Get-SenderProcesses)
+    $chain = @(Get-TaskProcessChain $task $senders)
+    if ($chain.Count -ne $senders.Count) { throw 'An unexpected, detached or duplicate sender process is present.' }
+    if ($chain.Count -lt 2 -or $chain[-1].Name -notmatch $pythonName -or $chain[-1].ExecutablePath -ieq $venvPython) {
+        throw 'Cannot verify the source sender process.'
+    }
+    $chain[-1]
+}
+
+function Write-SenderReceipt($Commit, $Sender) {
+    Write-Output "Source commit: $Commit"
+    Write-Output "Sender instances: 1 (PID $($Sender.ProcessId))"
+    Write-Output 'Legacy startup: no conflicts found'
+    Write-Output 'MQTT: not verified'
+}
+
+if ($Doctor) {
+    try {
+        $item = Get-Item -LiteralPath $marker -Force
+        if ($item.PSIsContainer -or $item.Length -gt 46) { throw 'Invalid marker.' }
+        $commit = [IO.File]::ReadAllText($marker).Trim()
+        if ($commit -cnotmatch '\A[a-f0-9]{40}\z') { throw 'Invalid marker.' }
+    } catch { throw 'Cannot verify the installed source commit.' }
+    $sender = Get-VerifiedSourceSender
+    Write-SenderReceipt $commit $sender
+    return
+}
+
+if ($Source -cnotmatch '\A[a-f0-9]{40}\z') { throw 'Invalid source commit.' }
+foreach ($required in @('hwmonitor_mqtt', 'scripts/windows/install_windows_sender_task.ps1',
+        'scripts/windows/start_windows_sender.ps1', 'pyproject.toml', 'uv.lock', 'install.sh', '.python-version', 'README.md')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $StagedSource $required))) { throw 'Staged source is incomplete.' }
 }
 
 function Stop-OwnedTask($Task, $KnownProcesses) {
@@ -204,7 +250,7 @@ function Start-OnlySender {
             if ($leaf.ProcessId -ne $previousLeaf.ProcessId -or $leaf.CreationDate -ne $previousLeaf.CreationDate) {
                 $previousLeaf = $leaf
                 $stableUntil = [DateTime]::UtcNow.AddSeconds(5)
-            } elseif ([DateTime]::UtcNow -ge $stableUntil) { return }
+            } elseif ([DateTime]::UtcNow -ge $stableUntil) { return $leaf }
         } elseif ($stableUntil) { throw 'Sender process stopped during startup.' }
     } while ([DateTime]::UtcNow -lt $deadline)
     throw 'Sender did not reach a stable running state.'
@@ -219,7 +265,6 @@ if ($senders.Count -ne $previousChain.Count -or ($previousTask -and $previousTas
 $previousXml = if ($previousTask) { Export-ScheduledTask -TaskName $taskName -TaskPath $taskPath } else { $null }
 $wasRunning = $previousTask -and $previousTask.State -eq 'Running'
 $backup = Join-Path $ProjectRoot ('source-backup-' + [guid]::NewGuid().ToString('N'))
-$marker = Join-Path $ProjectRoot '.hwmonitor-mqtt-bootstrap'
 $markerTemp = Join-Path $ProjectRoot ('.marker-' + [guid]::NewGuid().ToString('N'))
 $markerBackup = Join-Path $ProjectRoot ('.marker-backup-' + [guid]::NewGuid().ToString('N'))
 $names = @('hwmonitor_mqtt', 'scripts', 'pyproject.toml', 'uv.lock', 'install.sh', '.python-version', 'README.md',
@@ -265,7 +310,11 @@ try {
         $installerExit = $LASTEXITCODE
     } finally { $ErrorActionPreference = $previousErrorPreference }
     if ($installerExit -ne 0) { throw "Windows task installer failed with exit code $installerExit" }
-    Start-OnlySender
+    $stable = Start-OnlySender
+    $sender = Get-VerifiedSourceSender
+    if ($sender.ProcessId -ne $stable.ProcessId -or $sender.CreationDate -ne $stable.CreationDate) {
+        throw 'The source sender changed after startup.'
+    }
     if (Test-Path -LiteralPath $marker) { [IO.File]::Replace($markerTemp, $marker, $markerBackup) }
     else { [IO.File]::Move($markerTemp, $marker) }
     $markerCommitted = $true
@@ -310,7 +359,7 @@ try {
             Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml $previousXml -Force | Out-Null
             if ($wasRunning) {
                 $startupChain = @()
-                try { Start-OnlySender } catch {
+                try { [void](Start-OnlySender) } catch {
                     $restartError = $_
                     $currentTask = Get-StandardTask
                     if ($currentTask) {
@@ -332,3 +381,4 @@ try {
 }
 try { Remove-Item -LiteralPath $backup -Recurse -Force }
 catch { Write-Warning "Sender is running; previous source retained at $backup." }
+Write-SenderReceipt $Source $sender

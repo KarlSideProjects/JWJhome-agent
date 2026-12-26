@@ -17,7 +17,7 @@ def download(args, base=BASE):
     urls = [arg for arg in args if arg.startswith('https://')]
     if len(urls) != 1:
         return subprocess.call(['/usr/bin/curl', *args])
-    url = urls[0]
+    url = urls[0].replace('/KarlSideProjects/JWJhome-agent/', f'/{REPO}/', 1)
     files = {
         f'https://raw.githubusercontent.com/{REPO}/master/bootstrap-source.sh': 'bootstrap-source.sh',
         f'https://raw.githubusercontent.com/{REPO}/{source}/scripts/source_archive.py': 'source_archive.py',

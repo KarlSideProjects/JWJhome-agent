@@ -13,6 +13,24 @@
 
 若偵測到其他安裝來源、無法查詢本機 Docker、舊程序無法停止或無法確認新程序的身分，請保留錯誤訊息與備份。先查明來源，勿手動再啟動 sender 或同時從另一個目錄安裝。若無法安全回復，主機可能暫時沒有資料。這項檢查涵蓋官方來源安裝流程，無法禁止其他工具事後另開程序。
 
+### 唯讀診斷與安裝結果
+
+使用支援診斷的來源版更新後，安裝器會列出完整 commit、執行中的 sender 數量與 PID、舊啟動項檢查結果。舊版沒有足夠資料時，請先依上方說明確認原本的安裝來源。診斷失敗時不要再手動開一個 sender。
+
+在已下載的官方腳本所在目錄執行。Linux／PVE 使用 root，Windows 使用系統管理員的 64 位元 PowerShell。
+
+```bash
+bash bootstrap-source.sh --doctor
+```
+
+```powershell
+.\bootstrap-source.ps1 -Doctor
+```
+
+診斷只讀本機狀態，不下載套件、不停止服務，也不調整舊容器。看到 `Sender instances: 1`、`Legacy startup: no conflicts found` 且指令成功才代表本次本機檢查通過。Windows 的 Python 虛擬環境與其子程序屬於同一個 sender。正在更新、缺少可信的安裝檔、查不到程序或有其他啟動項時，先處理原因再重查。
+
+`MQTT: not verified` 表示本機檢查沒有向 broker 訂閱資料。請在中央服務確認該主機的資料時間持續更新。VM 驗收另以測試 broker 確認首次安裝及重裝後都收到新訊息。
+
 ## 在 Linux 或 PVE 安裝 Sender
 
 在 Debian、Ubuntu、Raspberry Pi OS 或 Proxmox VE 的 Shell 執行下列命令；需要 `curl`，非 root 使用者需要 `sudo`。安裝器需要 Python 3.11 以上與 `flock`。一般 Linux 使用 Docker Compose v2，PVE 使用原生 systemd；已辨識的既有安裝會保留 `.env` 與 Docker 覆寫檔。未知目錄或有衝突的舊 PVE Docker 容器會停止安裝。一般 Linux 支援 x64 與 64 位元 ARM64，PVE 原生安裝支援 x64。

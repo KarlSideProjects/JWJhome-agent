@@ -18,7 +18,11 @@ SHA-512 and output arguments. The output must be new under a trusted private
 parent directory; existing directories and writable shared parents are rejected.
 
 Success requires first installation, reinstallation, settings preservation and
-fresh MQTT data from both runs. `receipt.json` records these results, the source
+passing read-only diagnostics and fresh MQTT data from both runs. The PVE
+guest also creates an inert, stopped Compose container with the historical
+`python /app/agent.py` command. Diagnostics must reject its auto-restart policy
+without changing it. The upgrade must retain the same stopped container with
+restart disabled. `receipt.json` records these results, the source
 and cloud-image identities, and the actual harness hashes. `run.log` is sanitized
 and bounded. The default cleanup stops the owned QEMU process and removes its
 private disk, key and raw log on both success and failure. An explicit

@@ -6,12 +6,13 @@ import shutil
 import tempfile
 import warnings
 
+from scripts.source_sender import SOURCE_STAMP
 
 INPUTS = ('hwmonitor_mqtt', 'Dockerfile.source', 'Dockerfile.source.dockerignore',
           'docker-compose.linux.yml', 'docker-compose.source.yml')
 
 
-def deploy_source(source, root, activate, recover=None):
+def deploy_source(source, root, activate, recover=None, *, commit=None):
     source, root = Path(source), Path(root)
     if root.is_symlink() or not root.is_dir() or source.is_symlink():
         raise ValueError('unsafe source or installation directory')
@@ -39,9 +40,19 @@ def deploy_source(source, root, activate, recover=None):
         for name in INPUTS:
             incoming = source / name
             if incoming.is_dir():
-                shutil.copytree(incoming, staged / name)
+                shutil.copytree(incoming, staged / name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
             else:
                 shutil.copy2(incoming, staged / name)
+        if commit is not None:
+            with (staged / SOURCE_STAMP).open('x') as stamp:
+                os.fchmod(stamp.fileno(), 0o644)
+                stamp.write(commit + '\n')
+            tools = staged / 'hwmonitor_mqtt' / '.source-tools' / 'scripts'
+            tools.parent.mkdir(mode=0o755)
+            tools.mkdir(mode=0o755)
+            (tools / '__init__.py').touch(mode=0o644, exist_ok=False)
+            for name in ('source_sender.py', 'source_docker.py', 'source_pve.py'):
+                shutil.copy2(source / 'scripts' / name, tools / name)
         for name in INPUTS:
             current = root / name
             if current.exists():

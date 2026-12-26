@@ -1,5 +1,6 @@
 import json
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -95,6 +96,40 @@ def test_fresh_install_builds_source_and_requires_stable_sender(tmp_path, monkey
     assert docker.current['State']['Running']
 
 
+@pytest.mark.parametrize('extra, wrong_commit', [(False, False), (True, False), (False, True)])
+def test_doctor_checks_actual_source_and_processes_without_changing_docker(
+        tmp_path, monkeypatch, capsys, extra, wrong_commit):
+    from hwmonitor_mqtt.platforms import detect
+
+    commit = 'a' * 40
+    docker = Docker(tmp_path, monkeypatch)
+    docker.current = docker.make('current', [docker.base, docker.source], running=True)
+    marker = tmp_path / '.hwmonitor-mqtt-bootstrap'
+    marker.write_text(commit + '\n')
+    proc = tmp_path / 'proc'
+    stamp = proc / '123' / 'cwd' / source_sender.SOURCE_STAMP
+    stamp.parent.mkdir(parents=True)
+    stamp.write_text(('b' * 40 if wrong_commit else commit) + '\n')
+    monkeypatch.setattr(source_sender, 'read_commit', lambda path: path.read_text().strip())
+    monkeypatch.setattr(source_sender, 'PROC', proc)
+    monkeypatch.setattr(source_sender.subprocess, 'run', docker.run)
+    monkeypatch.setattr(detect, 'detect_target', lambda: SimpleNamespace(system='linux', distribution='debian'))
+    if extra:
+        docker.extra_processes[199] = ['sender', 'BROKER_PASSWORD=private-test-secret']
+    assert source_sender.doctor(tmp_path) == int(extra or wrong_commit)
+    output = capsys.readouterr()
+    assert 'MQTT: not verified' in output.out
+    assert 'private-test-secret' not in output.out + output.err
+    if extra:
+        assert 'other sender processes' in output.err
+    elif wrong_commit:
+        assert 'does not match' in output.err
+    else:
+        assert f'Source commit: {commit}\nSender instances: 1 (PID 123)' in output.out
+        assert 'Legacy startup: no conflicts found' in output.out
+    assert [call[:2] for call in docker.calls] == [['docker', 'inspect'], ['docker', 'ps']]
+
+
 def test_update_stops_and_removes_old_sender_before_starting_new(tmp_path, monkeypatch):
     docker = Docker(tmp_path, monkeypatch, existing=True)
     activation = docker.activation()
@@ -114,10 +149,11 @@ def test_rejects_unrelated_existing_container_without_replacing_it(tmp_path, mon
     assert not any(call[1] in ('stop', 'rm', 'start') for call in docker.calls)
 
 
-def test_refuses_renamed_competing_container(tmp_path, monkeypatch):
+@pytest.mark.parametrize('command', ['python -m ' + source_sender.SENDER_MODULE, '"python /app/agent.py"'])
+def test_refuses_renamed_competing_container(tmp_path, monkeypatch, command):
     docker = Docker(tmp_path, monkeypatch)
     docker.containers = [{'ID': 'other', 'Names': 'custom', 'Image': 'unrelated',
-                          'Command': 'python -m ' + source_sender.SENDER_MODULE, 'Labels': ''}]
+                          'Command': command, 'Labels': '', 'State': 'running'}]
     with pytest.raises(RuntimeError, match='conflicting sender container: custom'):
         docker.activation().prepare()
     assert not any(call[1] in ('stop', 'rm', 'start') for call in docker.calls)
@@ -265,3 +301,16 @@ def test_failed_restore_removes_the_restored_container(tmp_path, monkeypatch):
     assert ['docker', 'rm', 'restored'] in docker.calls
     assert docker.current is None
     assert activation.pin
+
+
+@pytest.mark.parametrize('status', ['paused', 'restarting', 'unknown', None])
+def test_doctor_rejects_non_running_container_even_with_live_pid(tmp_path, monkeypatch, status):
+    docker = Docker(tmp_path, monkeypatch)
+    docker.current = docker.make('current', [docker.base, docker.source], running=True)
+    if status is None:
+        del docker.current['State']['Status']
+    else:
+        docker.current['State']['Status'] = status
+    monkeypatch.setattr('scripts.source_docker.require_source_commit', lambda pid, commit: None)
+    with pytest.raises(RuntimeError, match='cannot confirm Docker source sender process'):
+        docker.activation().verify_source('a' * 40)

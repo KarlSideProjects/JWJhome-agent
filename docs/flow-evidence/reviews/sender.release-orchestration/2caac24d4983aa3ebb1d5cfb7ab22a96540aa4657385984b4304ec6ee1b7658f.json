@@ -1,0 +1,19 @@
+{
+  "feature": "sender.release-orchestration",
+  "fingerprint": "2caac24d4983aa3ebb1d5cfb7ab22a96540aa4657385984b4304ec6ee1b7658f",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "本輪修正由 sender.build 傳遞，未改變來源身分、私有建置、公開發行批准或收據驗證。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "核對 sender.release-orchestration.mmd、sender.build.mmd、sender.release-inspection.mmd 和 contracts.md。比對 .github/workflows/sender-release.yml:38–96 與 .github/workflows/source-acceptance.yml:4–64 的不同觸發條件。",
+    "scripts/release_controller.py:29–63、159–190 仍依候選資產與發行收據檢查，tests/test_release_controller.py:258–278 涵蓋預檢及唯讀驗證。",
+    "八檔差異不涉及發行控制器或工作流程。新增的錯誤比對只在來源 VM 內執行，未改動發布閘門。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "未執行上傳、發布或遠端核對。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

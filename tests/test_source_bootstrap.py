@@ -251,10 +251,13 @@ def test_linux_bootstrap_activates_source_and_preserves_existing_settings(tmp_pa
     source = tmp_path / ('hwmonitor-mqtt-' + commit)
     scripts = source / 'scripts'
     scripts.mkdir(parents=True)
-    for name in ('source_linux_install.py', 'source_deploy.py', 'source_docker.py', 'source_config.py', 'source_sender.py'):
+    for name in ('source_linux_install.py', 'source_deploy.py', 'source_docker.py', 'source_config.py',
+                 'source_sender.py', 'source_pve.py'):
         shutil.copy2(BOOTSTRAP.parent / 'scripts' / name, scripts / name)
     platforms = source / 'hwmonitor_mqtt' / 'platforms'
     platforms.mkdir(parents=True)
+    (platforms.parent / '__init__.py').touch()
+    (platforms / '__init__.py').touch()
     (platforms / 'detect.py').write_text(
         'from types import SimpleNamespace\n'
         'def detect_target(): return SimpleNamespace(system="linux", distribution="debian")\n')
@@ -265,7 +268,8 @@ def test_linux_bootstrap_activates_source_and_preserves_existing_settings(tmp_pa
     systemd = tmp_path / 'systemd'
     systemd.mkdir()
     guard = scripts / 'source_sender.py'
-    guard.write_text(guard.read_text().replace("Path('/proc')", f'Path({str(proc)!r})') +
+    guard.write_text(guard.read_text().replace("Path('/proc')", f'Path({str(proc)!r})')
+                     .replace('info.st_uid == 0', 'info.st_uid == os.geteuid()') +
                      f'\nSYSTEMD_RUNTIME = SYSTEMD_CONFIGURATION = Path({str(systemd)!r})\n'
                      f'CRON_CONFIGURATION = ()\nCRON_SPOOL = Path({str(tmp_path / "cron")!r})\n')
     for name in ('Dockerfile.source', 'Dockerfile.source.dockerignore',
@@ -322,6 +326,7 @@ process = root.parent / 'proc' / '123'
 if args == ['start', 'new-id']:
     data = json.loads(state.read_text())
     (process / 'ns').mkdir(parents=True)
+    (process / 'cwd').symlink_to(root, target_is_directory=True)
     (process / 'ns' / 'pid').symlink_to('pid:[test]')
     (process / 'cmdline').write_bytes(bytes([0]).join([
         b'python', b'-m', b'hwmonitor_mqtt.agents.agent_sender_async', b'']))
@@ -342,18 +347,74 @@ sys.exit(1)
         tool.write_text(body)
         tool.chmod(0o755)
     command = ['bash', '-s', '--', '--commit', commit] if pinned else ['bash', str(BOOTSTRAP)]
-    result = subprocess.run(
-        command, input=BOOTSTRAP.read_text() if pinned else None, text=True, capture_output=True, timeout=20,
-        env={**os.environ, 'PATH': f'{bindir}:{os.environ["PATH"]}',
-             'HWMONITOR_BOOTSTRAP_ROOT': str(root), 'DOCKER_STATE': str(state),
-             'COMMIT': commit, 'HELPER': str(BOOTSTRAP.parent / 'scripts/source_archive.py'),
-             'ARCHIVE': str(archive)},
-    )
+    env = {**os.environ, 'PATH': f'{bindir}:{os.environ["PATH"]}',
+           'HWMONITOR_BOOTSTRAP_ROOT': str(root), 'DOCKER_STATE': str(state),
+           'COMMIT': commit, 'HELPER': str(BOOTSTRAP.parent / 'scripts/source_archive.py'),
+           'ARCHIVE': str(archive)}
+    result = subprocess.run(command, input=BOOTSTRAP.read_text() if pinned else None,
+                            text=True, capture_output=True, timeout=20, env=env)
     assert result.returncode == 0, result.stderr
     assert (root / '.hwmonitor-mqtt-bootstrap').read_text() == commit + '\n'
     assert (root / '.env').read_text() == 'BROKER_HOST=broker\n'
     assert (root / 'hwmonitor_mqtt' / 'platforms' / 'detect.py').is_file()
     assert state.is_file()
+    assert f'Source commit: {commit}' in result.stdout
+    assert 'Sender instances: 1 (PID 123)' in result.stdout
+    assert 'Legacy startup: no conflicts found' in result.stdout
+    assert 'MQTT: not verified' in result.stdout
+    if pinned:
+        import fcntl
+
+        # Mirror root ownership in the isolated fixture under the pytest user.
+        doctor_script = BOOTSTRAP.read_text().replace('(*root.parents, root)', '(root,)').replace(
+            'info.st_uid == 0', 'info.st_uid == os.geteuid()').replace(
+            'info.st_uid != 0', 'info.st_uid != os.geteuid()')
+        (root / 'json.py').write_text('raise RuntimeError("unexpected module import")')
+        (root / 'scripts').mkdir()
+        (root / 'scripts' / '__init__.py').write_text('raise RuntimeError("unexpected package import")')
+        (bindir / 'curl').write_text(f'#!/bin/sh\ntouch "{tmp_path / "unexpected-download"}"\nexit 1\n')
+        before = {file for file in root.rglob('*')}
+
+        def run_doctor():
+            return subprocess.run(['bash', '-s', '--', '--doctor'], input=doctor_script,
+                                  text=True, capture_output=True, timeout=5, env=env)
+
+        doctor = run_doctor()
+        assert doctor.returncode == 0, doctor.stderr
+        assert doctor.stdout.splitlines() == result.stdout.splitlines()[:-1]
+        with (root / '.sender-install.lock').open('rb') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            busy = run_doctor()
+        assert busy.returncode == 1
+        assert 'Another installation is running' in busy.stderr
+        assert set(root.rglob('*')) == before
+        assert not (tmp_path / 'unexpected-download').exists()
+        tools = root / 'hwmonitor_mqtt' / '.source-tools' / 'scripts'
+        tools.rename(tools.with_name('missing'))
+        missing = run_doctor()
+        assert missing.returncode == 1
+        assert 'No trusted source diagnostics' in missing.stderr
+
+
+def test_doctor_with_unknown_installation_does_not_download_or_create_files(tmp_path):
+    bindir = tmp_path / 'bin'
+    bindir.mkdir()
+    for name, script in {'id': 'echo 0', 'curl': 'touch "$MUTATED"', 'apt-get': 'touch "$MUTATED"'}.items():
+        program = bindir / name
+        program.write_text('#!/bin/sh\n' + script + '\n')
+        program.chmod(0o755)
+    root = tmp_path / 'not-installed'
+    mutated = tmp_path / 'unexpected-write'
+    result = subprocess.run(
+        ['bash', str(BOOTSTRAP), '--doctor'], text=True, capture_output=True, timeout=5,
+        env={**os.environ, 'PATH': f'{bindir}:{os.environ["PATH"]}',
+             'HWMONITOR_BOOTSTRAP_ROOT': str(root), 'MUTATED': str(mutated)},
+    )
+    assert result.returncode == 1
+    assert 'Source commit: unknown' in result.stdout
+    assert 'MQTT: not verified' in result.stdout
+    assert not root.exists()
+    assert not mutated.exists()
 
 
 def test_sitecustomize_fixture_executes_without_isolation(tmp_path):

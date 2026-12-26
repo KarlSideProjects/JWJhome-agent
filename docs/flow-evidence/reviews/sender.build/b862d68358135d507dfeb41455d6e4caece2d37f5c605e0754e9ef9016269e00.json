@@ -1,0 +1,19 @@
+{
+  "feature": "sender.build",
+  "fingerprint": "b862d68358135d507dfeb41455d6e4caece2d37f5c605e0754e9ef9016269e00",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "VM 驗收已能區分指定備份衝突和一般診斷錯誤。保留首次安裝及重裝後的本機診斷、獨立 MQTT 收訊、設定保存與清理條件。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "已比較 sender.build.mmd 的 U 節點、.github/workflows/ci.yml 的 source-bootstrap 工作及 .github/workflows/source-acceptance.yml 的三個平台。完整 VM 由排程或手動觸發。",
+    "核對 README.md:65、scripts/release-tests/source_fixture.py:15–47、source_acceptance.py:68–77 與 144–201、source_guest.sh:38–96。新的倉庫網址會對應本機候選檔案，收據要求布林真值，清理錯誤會取消通過狀態。",
+    "scripts/release-tests/source_guest.sh:74–76 比對舊備份的完整錯誤行及容器狀態。核對 reason-red.log、tests/test_source_acceptance.py:316–327 與 legacy-green.log。另用 Bash 重跑該段，將衝突日誌導向記憶體，確認只接受指定衝突，診斷成功或無法載入均使該段失敗。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "本次重跑的是負向驗收片段，未執行完整 Linux 或 PVE VM。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

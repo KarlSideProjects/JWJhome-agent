@@ -54,7 +54,8 @@ def fake_systemd(runtime, units, calls, *, install_fails=False):
             return subprocess.CompletedProcess(args, 0 if (units / args[-1]).is_file() else 4, '', '')
         if args[:2] == ['systemctl', 'show'] and args[-1] == PVE:
             if '--property=ExecStart' in args:
-                text = f'path={runtime}/venv/bin/python\n'
+                python = runtime / 'venv' / 'bin' / 'python'
+                text = '{ path=' + str(python) + ' ; argv[]=' + str(python) + ' -m ' + source_sender.SENDER_MODULE + ' ; }\n'
             elif unit.is_file():
                 text = ('LoadState=loaded\n'
                         f'ActiveState={"active" if active else "inactive"}\n'
@@ -94,6 +95,42 @@ def test_compiled_install_migrates_to_python_and_clears_known_override(existing_
     assert (runtime / 'app' / 'hwmonitor_mqtt' / 'sender.py').read_text() == 'new source'
     assert (root / '.env').read_text() == 'private settings'
     assert ['systemctl', 'disable', '--now', PVE] in calls
+
+
+@pytest.mark.parametrize('policy', ['no', 'unless-stopped'])
+def test_pve_source_verification_only_reads_legacy_container_state(existing_install, monkeypatch, policy):
+    root, runtime, units, _, override = existing_install
+    override.unlink()
+    calls = []
+    systemd = fake_systemd(runtime, units, calls)
+    monkeypatch.setattr(source_pve.shutil, 'which', lambda name: '/usr/bin/docker')
+    expected = 'c' * 40
+    commits = []
+    monkeypatch.setattr(source_pve, 'require_source_commit', lambda pid, commit: commits.append((pid, commit)))
+    identifier = 'b' * 64
+    old = 'sys-agent-before-native'
+
+    def run(args, **kwargs):
+        if args[0] == 'systemctl':
+            return systemd(args, **kwargs)
+        calls.append(args)
+        if args[:2] == ['docker', 'ps']:
+            payload = {'ID': identifier, 'Names': old, 'Image': 'hwmonitor-mqtt', 'Command': '/app/sender',
+                       'Labels': 'com.docker.compose.service=sys_agent'}
+        else:
+            assert args[:3] == ['docker', 'inspect', identifier]
+            payload = {'Id': identifier, 'Name': f'/{old}', 'RestartPolicy': policy,
+                       'State': {'Status': 'exited', 'Running': False, 'Pid': 0}}
+        return subprocess.CompletedProcess(args, 0, json.dumps(payload), '')
+
+    activation = PveActivation(root, '/tmp/pve.env', runtime=runtime, units=units, run=run)
+    if policy == 'no':
+        assert activation.verify_source(expected) == 42
+        assert commits == [(42, expected)]
+    else:
+        with pytest.raises(RuntimeError, match='conflicting sender container'):
+            activation.verify_source(expected)
+    assert {command[1] for command in calls} <= {'show', 'list-unit-files', 'list-units', 'ps', 'inspect'}
 
 
 def test_failed_migration_restores_previous_service_and_files(existing_install):
@@ -546,9 +583,10 @@ def test_only_existing_pve_upgrade_prepare_can_disable_legacy_restart(tmp_path, 
     assert all(args[1] != 'update' for args in calls)
 
 
-@pytest.mark.parametrize('flags', ['-m ', '-m', '-um', '-Im '])
-def test_process_inventory_ignores_pve_guests_but_checks_host_senders(tmp_path, flags):
-    args = ['python', *(flags + source_sender.SENDER_MODULE).split()]
+@pytest.mark.parametrize('command', [*(flag + source_sender.SENDER_MODULE for flag in ('-m ', '-m', '-um', '-Im ')),
+                                     '/app/agent.py'])
+def test_process_inventory_ignores_pve_guests_but_checks_host_senders(tmp_path, command):
+    args = ['python', *command.split()]
     proc = tmp_path / 'proc'
     scope = {'self': 'host', '15': 'host', '16': 'guest'}
     for identity, namespace in scope.items():
