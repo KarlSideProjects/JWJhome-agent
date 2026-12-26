@@ -294,3 +294,23 @@ def test_noninteractive_existing_settings_default_to_keep(tmp_path):
     assert result.returncode == 0, result.stderr
     assert 'OVERWRITE=False' in result.stdout
     assert 'private-secret' not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('interactive', [True, False])
+def test_mqtt_prompt_retries_only_in_terminal(interactive):
+    text = BOOTSTRAP.read_text()
+    prompts = text.split('$interactive = -not [Console]::IsInputRedirected', 1)[1].split("$user = Read-Host", 1)[0]
+    shell = r"""
+$interactive = $env:INTERACTIVE -eq 'True'
+$answers = [Collections.Queue]::new()
+foreach ($answer in @('', 'mqtt://broker:1883', ' broker.local ', '0', '65536', 'no', '')) { $answers.Enqueue($answer) }
+function Read-Host { param($Prompt) return $answers.Dequeue() }
+""" + prompts + 'Write-Output "RESULT=$hostName/$port"'
+    result = run_pwsh(shell, env={'INTERACTIVE': str(interactive)})
+    if interactive:
+        assert result.returncode == 0, result.stderr
+        assert 'RESULT=broker.local/1883' in result.stdout
+        assert 'IPv4' in result.stdout and '65535' in result.stdout
+    else:
+        assert result.returncode != 0
+        assert 'IPv4' in result.stderr

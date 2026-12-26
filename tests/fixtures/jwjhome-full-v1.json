@@ -12,6 +12,7 @@
     }
   },
   "disk_io": null,
+  "filesystems": null,
   "temperatures": {
     "cpu": [
       {

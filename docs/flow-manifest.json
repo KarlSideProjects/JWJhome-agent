@@ -182,7 +182,11 @@
       "tests/test_docker_collector.py",
       "docs/flows/windows-docker-contract.md",
       "tests/fixtures/lhm-amd-b660m.json",
-      "tests/conftest.py"
+      "tests/conftest.py",
+      "hwmonitor_mqtt/collectors/filesystems.py",
+      "tests/test_filesystems.py",
+      "tests/test_jwjhome_contract.py",
+      "tests/fixtures/jwjhome-full-v1.json"
     ],
     "exclude": {}
   },
@@ -705,7 +709,7 @@
     {
       "path": "tests/test_windows_sender_profile.py",
       "kind": "file",
-      "md5": "5c133a5e0a7e0c471d1c2da41b1e11b4"
+      "md5": "8eaa558031bd29bef5d926de8f49b307"
     },
     {
       "path": "tests/fixtures/release-notices/linux-x64-runtime-bundle-1d162.txt",
@@ -795,7 +799,7 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_windows.py",
       "kind": "file",
-      "md5": "67e049c18f332ebf244d762a18d93ba3"
+      "md5": "870d2c31fd43f3a37a7d793eab95339c"
     },
     {
       "path": "tests/test_pve_acceptance.py",
@@ -805,12 +809,12 @@
     {
       "path": "hwmonitor_mqtt/agents/agent_sender_async.py",
       "kind": "file",
-      "md5": "aa46a84eeae51b779092777f275212c0"
+      "md5": "17de302b6a51554ca8a1aaee4be6ffbe"
     },
     {
       "path": "tests/test_esp_sender_profile.py",
       "kind": "file",
-      "md5": "e46996db50545ffbe780a4668ab73384"
+      "md5": "188d8d44b8f2ffb6672b94cc9c0f652e"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -830,12 +834,12 @@
     {
       "path": "bootstrap-source.ps1",
       "kind": "file",
-      "md5": "6983d38a9266eba3328d50974714c759"
+      "md5": "01258356c9d2f319439becb10fa4d6e2"
     },
     {
       "path": "Dockerfile.source",
       "kind": "file",
-      "md5": "58286c13f8fec3d0736f30af60be0952"
+      "md5": "59c2a38ca16fd52b726ecf9d07a15607"
     },
     {
       "path": "Dockerfile.source.dockerignore",
@@ -855,7 +859,7 @@
     {
       "path": "scripts/source_config.py",
       "kind": "file",
-      "md5": "b81fdf1393f4b49c9219a461ebca2404"
+      "md5": "a79d0a6a945514c81297134b68b29673"
     },
     {
       "path": "scripts/source_deploy.py",
@@ -900,7 +904,7 @@
     {
       "path": "tests/test_source_config.py",
       "kind": "file",
-      "md5": "cc0d3b5207cef370f64eb5e5cdcb1fa2"
+      "md5": "cc5ee3ed38f05192472402fd2b557e84"
     },
     {
       "path": "tests/test_source_deploy.py",
@@ -915,7 +919,7 @@
     {
       "path": "tests/test_source_install.py",
       "kind": "file",
-      "md5": "b11206c2a1ac16dc1689b9a576b3c27b"
+      "md5": "7632ac4a7c90d941450bab4ac7f8fc76"
     },
     {
       "path": "tests/test_source_linux_install.py",
@@ -945,7 +949,7 @@
     {
       "path": "tests/test_windows_source_bootstrap.py",
       "kind": "file",
-      "md5": "97f9e3a9608eb59fc1948f740089ad7a"
+      "md5": "289abe0d9b75cd7c0454ea8198cca363"
     },
     {
       "path": "tests/test_windows_source_trust.py",
@@ -1091,6 +1095,26 @@
       "path": "tests/conftest.py",
       "kind": "file",
       "md5": "cc00a0882df2b033b0fea19070fd7f48"
+    },
+    {
+      "path": "hwmonitor_mqtt/collectors/filesystems.py",
+      "kind": "file",
+      "md5": "ffc022787e277037546434f0821cb053"
+    },
+    {
+      "path": "tests/test_filesystems.py",
+      "kind": "file",
+      "md5": "526f670adcc5750f3a9bce9fbc3ce1b1"
+    },
+    {
+      "path": "tests/test_jwjhome_contract.py",
+      "kind": "file",
+      "md5": "7284ca904f64892ab29148a095422c27"
+    },
+    {
+      "path": "tests/fixtures/jwjhome-full-v1.json",
+      "kind": "file",
+      "md5": "8b50d4a2adf25f681e48d1c8fb42198e"
     }
   ],
   "features": [
@@ -2602,6 +2626,22 @@
         {
           "node": "Y",
           "path": "tests/conftest.py"
+        },
+        {
+          "node": "Y",
+          "path": "hwmonitor_mqtt/collectors/filesystems.py"
+        },
+        {
+          "node": "Y",
+          "path": "tests/test_filesystems.py"
+        },
+        {
+          "node": "Y",
+          "path": "tests/test_jwjhome_contract.py"
+        },
+        {
+          "node": "Y",
+          "path": "tests/fixtures/jwjhome-full-v1.json"
         }
       ],
       "depends_on": [
@@ -2627,7 +2667,11 @@
         "tests/test_windows_sender_profile.py",
         "hwmonitor_mqtt/collectors/docker.py",
         "tests/test_docker_collector.py",
-        "docs/flows/windows-docker-contract.md"
+        "docs/flows/windows-docker-contract.md",
+        "hwmonitor_mqtt/collectors/filesystems.py",
+        "tests/test_filesystems.py",
+        "tests/test_jwjhome_contract.py",
+        "tests/fixtures/jwjhome-full-v1.json"
       ]
     },
     {
@@ -2925,6 +2969,22 @@
         {
           "node": "N",
           "path": "tests/conftest.py"
+        },
+        {
+          "node": "N",
+          "path": "hwmonitor_mqtt/collectors/filesystems.py"
+        },
+        {
+          "node": "N",
+          "path": "tests/test_filesystems.py"
+        },
+        {
+          "node": "N",
+          "path": "tests/test_jwjhome_contract.py"
+        },
+        {
+          "node": "N",
+          "path": "tests/fixtures/jwjhome-full-v1.json"
         }
       ],
       "depends_on": [
@@ -2974,7 +3034,11 @@
         "tests/test_docker_collector.py",
         "docs/flows/windows-docker-contract.md",
         "hwmonitor_mqtt/agents/agent_sender_windows.py",
-        "tests/test_windows_sender_profile.py"
+        "tests/test_windows_sender_profile.py",
+        "hwmonitor_mqtt/collectors/filesystems.py",
+        "tests/test_filesystems.py",
+        "tests/test_jwjhome_contract.py",
+        "tests/fixtures/jwjhome-full-v1.json"
       ]
     },
     {
@@ -3196,13 +3260,33 @@
         {
           "node": "N",
           "path": ".github/workflows/ci.yml"
+        },
+        {
+          "node": "E",
+          "path": "hwmonitor_mqtt/collectors/filesystems.py"
+        },
+        {
+          "node": "E",
+          "path": "tests/test_filesystems.py"
+        },
+        {
+          "node": "E",
+          "path": "tests/test_jwjhome_contract.py"
+        },
+        {
+          "node": "E",
+          "path": "tests/fixtures/jwjhome-full-v1.json"
         }
       ],
       "depends_on": [],
       "requires_review": true,
       "policy_inputs": [
         "docs/deployment/installation.md",
-        "docs/configuration/pve.env.example"
+        "docs/configuration/pve.env.example",
+        "hwmonitor_mqtt/collectors/filesystems.py",
+        "tests/test_filesystems.py",
+        "tests/test_jwjhome_contract.py",
+        "tests/fixtures/jwjhome-full-v1.json"
       ]
     }
   ],
@@ -4344,6 +4428,90 @@
       "reviewer": "independent Claude Opus 5.6",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/ace2fed06bd8f1ba164dd9dc6e2117d7656f73c7147d31b59f37305edfeee32b.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "e9a505d86163ec2ffa70b546701b429105a23c16cc7ba741f2af12c41427122b",
+      "reviewer": "Codex /root/pc_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/e9a505d86163ec2ffa70b546701b429105a23c16cc7ba741f2af12c41427122b.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "805838e337f2e4fdc573f3de762b673ce5fad0c2db20757bc44ff24666f21fa8",
+      "reviewer": "codex:/root/pc_final_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/805838e337f2e4fdc573f3de762b673ce5fad0c2db20757bc44ff24666f21fa8.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "0d4374dcb485e1f17c5c79c375db791c37f24f1ee6300a1dfb4ac85561dab842",
+      "reviewer": "codex:/root/pc_final_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/0d4374dcb485e1f17c5c79c375db791c37f24f1ee6300a1dfb4ac85561dab842.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "2f31143461e1399fb4533ea0cda45be593bf015ab937046da0e2f9ea95305c8e",
+      "reviewer": "codex:/root/pc_final_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/2f31143461e1399fb4533ea0cda45be593bf015ab937046da0e2f9ea95305c8e.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "338131b0f6c85fba46bd38913ab837a5a5fe0ada9d2821fd066b04b9050e0d12",
+      "reviewer": "codex:/root/pc_final_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/338131b0f6c85fba46bd38913ab837a5a5fe0ada9d2821fd066b04b9050e0d12.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "6148615402526eb3e71bf87055e439143aef9de42cc07126ace7023a1c8a9712",
+      "reviewer": "codex:/root/pc_final_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/6148615402526eb3e71bf87055e439143aef9de42cc07126ace7023a1c8a9712.json"
+    },
+    {
+      "feature": "sender.compiled-lifecycle",
+      "fingerprint": "99a9fd9486b3748efc64958df3326615fcdda0f3a674f08e0291253d2c55c793",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.compiled-lifecycle/99a9fd9486b3748efc64958df3326615fcdda0f3a674f08e0291253d2c55c793.json"
+    },
+    {
+      "feature": "sender.distribution",
+      "fingerprint": "2c622dd045701f0aae0688402e5d24c2a1b1e9a7111f900ca0b12e075c8f9ddd",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.distribution/2c622dd045701f0aae0688402e5d24c2a1b1e9a7111f900ca0b12e075c8f9ddd.json"
+    },
+    {
+      "feature": "sender.pve-local",
+      "fingerprint": "548c6a4fda00f8f68194c35f7e0804c3c9eea2a02ac9ddff84c27b2f066b2a2f",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.pve-local/548c6a4fda00f8f68194c35f7e0804c3c9eea2a02ac9ddff84c27b2f066b2a2f.json"
+    },
+    {
+      "feature": "sender.smart-discovery",
+      "fingerprint": "34a8bcb2bb91dacde2d7377a742b7e5da458da8db2856b5c43b4ef5f2add3914",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.smart-discovery/34a8bcb2bb91dacde2d7377a742b7e5da458da8db2856b5c43b4ef5f2add3914.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "98afe5400bb1efa4ffdc36dd6b4c519794b5bf71d62536d96f0a940ba53f853e",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/98afe5400bb1efa4ffdc36dd6b4c519794b5bf71d62536d96f0a940ba53f853e.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "caed444b8cd7639628d9cc647ec9d86a4729af09e04280e5544bb043172d6031",
+      "reviewer": "Codex /root/main_sender_review",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/caed444b8cd7639628d9cc647ec9d86a4729af09e04280e5544bb043172d6031.json"
     }
   ],
   "policy_inputs": [

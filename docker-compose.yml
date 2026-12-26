@@ -73,7 +73,7 @@ services:
 
   # MQTT Broker - Mosquitto
   mqtt_broker:
-    image: eclipse-mosquitto:2.0.21
+    image: eclipse-mosquitto:2.0.21@sha256:94f5a3d7deafa59fa3440d227ddad558f59d293c612138de841eec61bfa4d353
     container_name: mqtt-broker
     restart: unless-stopped
     profiles: ["broker", "full"]  # 啟用 broker 或 full profile 時運行
@@ -94,7 +94,7 @@ services:
 
   # Web 監控介面 - Nginx 靜態檔案伺服器
   web_monitor:
-    image: nginx:alpine    # 輕量級 Nginx (~8MB)
+    image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8    # 輕量級 Nginx (~8MB)
     container_name: monitor-web
     restart: unless-stopped
     profiles: ["web", "full"]  # 啟用 web 或 full profile 時運行

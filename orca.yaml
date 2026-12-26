@@ -1,0 +1,25 @@
+scripts:
+  setup: |
+    env -i HOME="$HOME" PATH="$PATH" sh -eu -c '
+      cd "$1"
+      export UV_PROJECT_ENVIRONMENT="$PWD/tmp/orca/.venv" UV_PYTHON=3.11.15 UV_NO_CONFIG=1
+      uv --version
+      command -v make
+      pwsh --version
+      docker compose version
+      uv sync --locked
+    ' sh "${ORCA_WORKTREE_PATH:-.}"
+setupAgentStartupPolicy: wait-for-setup
+commands:
+  - name: verify
+    command: |
+      env -i --default-signal=INT --default-signal=QUIT HOME="$HOME" PATH="$PATH" sh -eu -c '
+        cd "$1"
+        export UV_PROJECT_ENVIRONMENT="$PWD/tmp/orca/.venv" UV_PYTHON=3.11.15 UV_NO_CONFIG=1
+        export UV_OFFLINE=1 EXPECTED_PYTHON_VERSION="$(cat .python-version)"
+        export TZ=UTC LC_ALL=C.UTF-8 PYTHONHASHSEED=0
+        pwsh --version
+        docker compose version
+        uv sync --locked --check
+        make check
+      ' sh "${ORCA_WORKTREE_PATH:-.}"

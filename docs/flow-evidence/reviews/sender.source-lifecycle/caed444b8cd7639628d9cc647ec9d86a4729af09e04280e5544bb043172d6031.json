@@ -1,0 +1,17 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "caed444b8cd7639628d9cc647ec9d86a4729af09e04280e5544bb043172d6031",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "相較功能分支 HEAD，MQTT 設定提示已存在。此差異將來源安裝的 Python 基底固定為多架構索引，加入 full 容量採樣與文件。Compose 仍會驗證建置路徑和啟動命令，失敗復原仍先放回原有來源。容量採樣失敗只會讓該欄位為 null。",
+  "findings": [],
+  "evidence": [
+    "比對 400f355b743fd9f0531166766faa75967a1a5e40 與工作樹。逐檔核對 pc-push-sender.source-lifecycle.json 的基準、候選及相依資料。git diff HEAD 排除舊審查檔後加上新採集器與測試的 SHA-256 為 567c52d5d1f29c04718acdbff0539f7ff159cd15d09bcfb158834cbd5162de30。",
+    "核對 docs/flows/sender.source-lifecycle.mmd 的 J、N、P，及 sender.distribution、sender.pve-local、contracts.md、windows-docker-contract.md。Dockerfile.source 第 1 至 12 行和 docker-compose.source.yml 選用 python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d，原始索引含 linux/amd64、linux/arm64。pc-build.log 完成匯出，pc-iid 為 sha256:023ee5731c10cb9a9aa226f4559c1099b5ff1249f55fe76e567357fcbb94d361。",
+    "讀取 scripts/source_deploy.py、source_docker.py 和 source_linux_install.py。實際將 docs/deployment/installation.md 第 124 至 128 行所載的唯讀掛載及環境設定傳入 DockerActivation._validate_source_compose，覆寫通過。tests/test_source_install.py 的來源映像斷言在未鎖定時失敗，鎖定後和預設編譯版兩例均通過。",
+    "讀取 collectors/filesystems.py 第 1 至 47 行、agent_sender_windows.py 第 26 至 35、361 至 378、1021 至 1090、1239 至 1342 行和 agent_sender_async.py 第 758 至 834、979 至 1056 行。Python 3.11.15 重跑 109 項均通過，涵蓋 tests/test_filesystems.py、test_windows_sender_profile.py、test_jwjhome_contract.py 和 jwjhome-full-v1.json。以例外再恢復的採樣測試確認兩端只在 full 發布容量，ESP 始終省略。"
+  ],
+  "limitations": [
+    "本機驗證涵蓋來源映像建置與模擬採樣。未以 ARM64 硬體、Windows 實機或 PVE VM 執行完整重裝。"
+  ]
+}

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,7 +23,8 @@ def test_linux_compose_selects_python_image_when_requested():
     )
     config = json.loads(result.stdout)
     assert config['services']['sys_agent']['build']['dockerfile'] == 'Dockerfile.source'
-    assert (ROOT / config['services']['sys_agent']['build']['dockerfile']).is_file()
+    dockerfile = ROOT / config['services']['sys_agent']['build']['dockerfile']
+    assert re.search(r'^FROM python:[^@\s]+@sha256:[0-9a-f]{64}$', dockerfile.read_text(), re.MULTILINE)
 
 
 def test_linux_compose_keeps_compiled_image_by_default():

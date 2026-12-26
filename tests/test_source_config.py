@@ -37,12 +37,25 @@ def test_rejects_symlinked_settings(tmp_path):
 
 
 @pytest.mark.parametrize('host,port', [('bad host', '1883'), ('broker', '65536')])
-def test_invalid_broker_settings_do_not_create_a_file(tmp_path, host, port):
+def test_invalid_broker_settings_do_not_create_a_file(tmp_path, monkeypatch, host, port):
+    monkeypatch.setattr('sys.stdin.isatty', lambda: False)
     answers = iter([host, port])
     path = tmp_path / '.env'
     with pytest.raises(ValueError):
         ensure_config(path, 'linux', read=lambda _: next(answers))
     assert not path.exists()
+
+
+@pytest.mark.parametrize('target', ['linux', 'pve'])
+def test_interactive_retry_only_invalid_field(tmp_path, monkeypatch, capsys, target):
+    monkeypatch.setattr('sys.stdin.isatty', lambda: True)
+    answers = iter(['', 'mqtt://broker:1883', ' broker.local ', '0', '65536', 'no', '', 'monitor'])
+    path = tmp_path / '.env'
+    ensure_config(path, target, read=lambda _: next(answers), read_password=lambda _: 'private-secret')
+    assert path.read_text().startswith('BROKER_HOST="broker.local"\nBROKER_PORT="1883"\nMQTT_USER="monitor"\n')
+    output = capsys.readouterr().out
+    assert 'private-secret' not in output
+    assert 'IPv4' in output and '65535' in output
 
 
 @pytest.mark.skipif(shutil.which('docker') is None, reason='Docker Compose is unavailable')

@@ -1,0 +1,16 @@
+{
+  "feature": "sender.smart-discovery",
+  "fingerprint": "34a8bcb2bb91dacde2d7377a742b7e5da458da8db2856b5c43b4ef5f2add3914",
+  "reviewer": "Codex /root/main_sender_review",
+  "verdict": "pass",
+  "rationale": "本流程因依賴 sender.pve-local 而需要重審。新增的容量資料不參與裝置探索或健康判定。快照模式仍先讀取本機資料，其他模式維持 provider、smartctl 和 PVE 備援的原有次序。",
+  "findings": [],
+  "evidence": [
+    "逐檔核對 6cb2ae30bebaae6df937fc929c5a9448cf589c23 與 400f355b743fd9f0531166766faa75967a1a5e40 加工作樹。sender.smart-discovery 的流程、clients/pve.py、collectors/smart.py 與測試四項直接輸入 SHA-256 均相同。依賴 sender.pve-local 的候選指紋為 548c6a4fda00f8f68194c35f7e0804c3c9eea2a02ac9ddff84c27b2f066b2a2f。",
+    "對照 docs/flows/sender.smart-discovery.mmd、sender.pve-local.mmd、contracts.md 和 hwmonitor_mqtt/collectors/smart.py 第 28 至 147 行、agents/agent_sender_async.py 第 93 至 115、979 至 991、1045 至 1056 行。確認獨立容量工作只寫 filesystems，SMART 仍寫 disk_smart。",
+    "Python 3.11.15 複測 109 項均通過，涵蓋 tests/test_smart_collector.py 第 60 至 143 行的缺少執行檔、讀取失敗、備援與保留可用資料，以及 test_pve_snapshot.py 的快照過期、警報保留和獨立用戶端。"
+  ],
+  "limitations": [
+    "測試以模擬指令及快照驗證分支，未測實體硬碟讀值。"
+  ]
+}
