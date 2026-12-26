@@ -399,6 +399,128 @@ def test_pve_only_allows_disabled_migration_backup(state, policy, allowed):
             source_sender.require_containers(run, pve=True)
 
 
+@pytest.fixture
+def legacy_backup(monkeypatch):
+    monkeypatch.setattr(source_pve.shutil, 'which', lambda name: '/usr/bin/docker')
+    container_id = 'a' * 64
+    row = {'ID': container_id, 'Names': 'sys-agent-before-native', 'Image': 'old',
+           'Command': 'python -m ' + source_sender.SENDER_MODULE, 'Labels': 'com.docker.compose.service=sys_agent'}
+    backup = {
+        'Id': container_id, 'Name': '/sys-agent-before-native',
+        'State': {'Status': 'exited', 'Running': False, 'Pid': 0}, 'RestartPolicy': 'unless-stopped',
+        'Service': 'sys_agent', 'Path': 'python', 'Args': ['-m', source_sender.SENDER_MODULE],
+    }
+    docker_calls = []
+    after_update = {}
+
+    def run(args):
+        docker_calls.append(args)
+        if args[:2] == ['docker', 'ps']:
+            return subprocess.CompletedProcess(args, 0, json.dumps(row), '')
+        if args[:2] == ['docker', 'inspect']:
+            assert args[2] == row['ID']
+            if args[-1].startswith('{{json .State}}'):
+                output = json.dumps(backup['State']) + ' ' + json.dumps(backup['RestartPolicy'])
+            else:
+                output = json.dumps(backup)
+            return subprocess.CompletedProcess(args, 0, output, '')
+        assert args == ['docker', 'update', '--restart=no', container_id]
+        if after_update.get('fail'):
+            return subprocess.CompletedProcess(args, 1, '', 'private Docker error')
+        backup['RestartPolicy'] = 'no'
+        backup.update(after_update)
+        return subprocess.CompletedProcess(args, 0, '', '')
+
+    return row, backup, docker_calls, after_update, run
+
+
+def pve_activation_with_docker(root, runtime, units, docker, *, install_fails=False):
+    systemd = fake_systemd(runtime, units, [], install_fails=install_fails)
+    return PveActivation(root, '/tmp/pve.env', runtime=runtime, units=units, sleep=lambda _: None,
+                         run=lambda args, **kwargs: docker(args) if args[0] == 'docker' else systemd(args, **kwargs))
+
+
+@pytest.mark.parametrize('compiled', [False, True])
+def test_pve_upgrade_disables_legacy_backup_restart(existing_install, legacy_backup, compiled):
+    root, runtime, units, _, _ = existing_install
+    row, backup, calls, _, run = legacy_backup
+    if compiled:
+        backup.update(Path='/app/sender', Args=[])
+        row['Command'] = '/app/sender'
+    activation = pve_activation_with_docker(root, runtime, units, run, install_fails=True)
+    activation.prepare()
+    assert [args[1] for args in calls] == ['ps', 'inspect', 'update', 'inspect']
+    assert backup['RestartPolicy'] == 'no'
+    with pytest.raises(RuntimeError, match='PVE sender startup failed'):
+        activation.activate()
+    activation.recover()
+    assert backup['RestartPolicy'] == 'no'
+    assert sum(args[1] == 'update' for args in calls) == 1
+
+
+@pytest.mark.parametrize('field,value', [
+    ('Names', 'sys-agent-before-native-other'),
+    ('ID', 'a' * 12),
+    ('Id', 'b' * 64),
+    ('Name', '/sys-agent'),
+    ('Service', 'sys_agent_esp'),
+    ('Path', '/bin/sh'),
+    ('Args', ['-m', 'other']),
+    ('RestartPolicy', 'always'),
+    ('State', {'Status': 'running', 'Running': False, 'Pid': 0}),
+    ('State', {'Status': 'exited', 'Running': True, 'Pid': 0}),
+    ('State', {'Status': 'exited', 'Running': False, 'Pid': 1}),
+])
+def test_pve_upgrade_refuses_unverified_backup(existing_install, legacy_backup, field, value):
+    root, runtime, units, _, _ = existing_install
+    row, backup, calls, _, run = legacy_backup
+    (row if field in row else backup)[field] = value
+    activation = pve_activation_with_docker(root, runtime, units, run)
+    with pytest.raises(RuntimeError, match='conflicting sender container'):
+        activation.prepare()
+    assert all(args[1] != 'update' for args in calls)
+
+
+@pytest.mark.parametrize('changed', [
+    {'fail': True},
+    {'Id': 'b' * 64},
+    {'Name': '/sys-agent'},
+    {'Service': 'sys_agent_esp'},
+    {'Args': ['-m', 'other']},
+    {'State': {'Status': 'running', 'Running': True, 'Pid': 1}},
+    {'RestartPolicy': 'unless-stopped'},
+])
+def test_pve_upgrade_rechecks_backup_after_update(existing_install, legacy_backup, changed):
+    root, runtime, units, _, _ = existing_install
+    _, _, calls, after_update, run = legacy_backup
+    after_update.update(changed)
+    activation = pve_activation_with_docker(root, runtime, units, run)
+    with pytest.raises(RuntimeError, match='sys-agent-before-native') as error:
+        activation.prepare()
+    assert 'private Docker error' not in str(error.value)
+    expected = ['ps', 'inspect', 'update']
+    assert [args[1] for args in calls] == (expected if 'fail' in changed else expected + ['inspect'])
+
+
+def test_only_existing_pve_upgrade_prepare_can_disable_legacy_restart(tmp_path, existing_install, legacy_backup):
+    _, backup, calls, _, run = legacy_backup
+    fresh = pve_activation_with_docker(tmp_path, tmp_path / 'fresh', tmp_path / 'new-units', run)
+    with pytest.raises(RuntimeError, match='conflicting sender container'):
+        fresh.prepare()
+    with pytest.raises(RuntimeError, match='conflicting sender container'):
+        source_sender.require_containers(run)
+    assert all(args[1] != 'update' for args in calls)
+
+    root, runtime, units, _, _ = existing_install
+    backup['RestartPolicy'] = 'no'
+    upgrade = pve_activation_with_docker(root, runtime, units, run)
+    upgrade.prepare()
+    backup['RestartPolicy'] = 'unless-stopped'
+    with pytest.raises(RuntimeError, match='conflicting sender container'):
+        upgrade.activate()
+    assert all(args[1] != 'update' for args in calls)
+
+
 @pytest.mark.parametrize('flags', ['-m ', '-m', '-um', '-Im '])
 def test_process_inventory_ignores_pve_guests_but_checks_host_senders(tmp_path, flags):
     args = ['python', *(flags + source_sender.SENDER_MODULE).split()]
