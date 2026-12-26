@@ -1,0 +1,19 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "12885ff64f752c3c1ff2fe8e34fd0fb91e2ba1dd6e49d58335720b76721f4e71",
+  "reviewer": "Codex 獨立審查代理 old_cmd_review",
+  "verdict": "pass",
+  "rationale": "來源安裝在停止既有服務前檢查舊備份。首次安裝、一般 Linux 及啟動與回復階段都無權修改重啟策略。升級對舊腳本的比對要求完整參數一致，拒絕時不回顯參數。既有設定與單一 sender 檢查保留。",
+  "findings": [],
+  "evidence": [
+    "基準 e101add2e28445ef05629d13116b0c7d4da86b60，候選索引樹 d690e82d0257c381a4f9a26d2d36113639882924。已核對該流程的輸入摘要與實際檔案。",
+    "docs/flows/sender.source-lifecycle.mmd:1–64、sender.distribution.mmd:1–55、sender.pve-local.mmd:1–28、contracts.md:11–17 及 docs/deployment/installation.md:9–83 與實作相符。",
+    "bootstrap-source.sh:283–304、scripts/source_linux_install.py:1–61、source_deploy.py:1–73、source_docker.py:91–145、source_pve.py:1–358 和 source_sender.py:1–195 涵蓋鎖定、設定、停舊、啟新、提交與回復。",
+    "tests/test_source_pve.py:1–572、old-command.log 及 docker-legacy.log 對照舊版拒絕與修正後保留設定、停用備份重啟及重複檢查。",
+    "依 Makefile:3–6 和 .github/workflows/ci.yml 的測試矩陣，核讀 verify.log 與 py313.log。Python 3.11 和 3.13 的 Ruff 均通過，pytest 各 1009 通過、21 跳過。"
+  ],
+  "limitations": [
+    "隔離 Docker 測試用模擬 systemd 執行升級，未驗收完整 PVE 虛擬機或正式主機。",
+    "審查依據為候選原始碼與已執行的本機紀錄，未查遠端 CI。"
+  ]
+}
