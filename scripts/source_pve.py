@@ -29,11 +29,11 @@ def _check_snapshot_path(path):
             raise RuntimeError('untrusted snapshot path')
 
 
-def _check_sender(run, pid=0, *, commands=(), compiled=False):
+def _check_sender(run, pid=0, *, commands=(), compiled=False, disable_legacy_backup_restart=False):
     require_units(run, pve=True)
-    if shutil.which('docker') or DOCKER_SOCKET.exists():
-        require_containers(run, pve=True)
     require_processes(pid, commands=commands, compiled=compiled)
+    if shutil.which('docker') or DOCKER_SOCKET.exists():
+        require_containers(run, pve=True, disable_legacy_backup_restart=disable_legacy_backup_restart)
 
 
 def install_native(root, config):
@@ -103,8 +103,9 @@ class PveActivation:
             raise RuntimeError('unrecognized PVE service state or identity')
         return state[1] == 'active', state[2] == 'enabled', pid
 
-    def _check_previous(self, pid):
-        _check_sender(self._run, pid, commands=self.previous_commands, compiled=True)
+    def _check_previous(self, pid, *, disable_legacy_backup_restart=False):
+        _check_sender(self._run, pid, commands=self.previous_commands, compiled=True,
+                      disable_legacy_backup_restart=disable_legacy_backup_restart)
 
     def prepare(self):
         for path in (self.root, self.runtime, self.app, self.venv, self.units, self.unit, self.dropdir, self.override):
@@ -140,7 +141,7 @@ class PveActivation:
                 legacy, legacy + 'Environment=PYTHONIOENCODING=utf-8\n')):
             raise RuntimeError('unrecognized sender override')
         self.active, self.enabled, pid = self._sender_state()
-        self._check_previous(pid)
+        self._check_previous(pid, disable_legacy_backup_restart=self.existed)
         for name in self.adapter_units:
             path = self.units / name
             if path.is_symlink() or path.exists() and not path.is_file():

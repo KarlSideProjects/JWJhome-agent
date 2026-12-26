@@ -1,0 +1,17 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "e013ec3da8ad224d2ff78232c918b29c629e5b71d46ae103204b196d7704dcda",
+  "reviewer": "Codex 獨立審查員 backup_review",
+  "verdict": "pass",
+  "rationale": "共用安裝文件新增的是 PVE 來源升級步驟。舊編譯版容器可以作為已停止的備份被辨識，原有編譯版安裝、啟動與失敗回復規則不變。",
+  "findings": [],
+  "evidence": [
+    "基準 44024a19c59031ca10dc9a54857650bdb46f7b8f，候選樹 ca1ac0e3982d23de3c8413b40fda3a7a03d244d5。已核對流程封包、直接差異與 docs/flows/contracts.md 1–17。",
+    "docs/flows/sender.compiled-lifecycle.mmd 1–62、sender.build.mmd 1–40、sender.distribution.mmd 1–55，對照 docs/deployment/installation.md 1–133 及 bootstrap.sh 68–105。",
+    "Dockerfile 1–15、docker-compose.pve.yml 1–31 的 /app/sender 與 sys_agent 符合 scripts/source_sender.py 155–179。tests/test_source_pve.py 403–455 以無參數編譯版備份測試升級失敗後仍停用重啟。",
+    "候選測試紀錄顯示 Python 3.11 的 Orca verify、3.13 的 make check 各通過 1004 項、略過 21 項，兩版 Ruff 均通過。"
+  ],
+  "limitations": [
+    "編譯版備份由測試替身驗證，未執行編譯套件或實機安裝。"
+  ]
+}
