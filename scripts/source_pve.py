@@ -3,13 +3,20 @@
 import os
 from pathlib import Path
 import shutil
+import shlex
 import stat
 import subprocess
 import sys
 import tempfile
 import time
 
-from hwmonitor_mqtt.platforms.installers.pve import SERVICE_NAME, SNAPSHOT_SERVICE, SNAPSHOT_TIMER, _unit_escape, _validate_trusted_path, _validate_trusted_tree, _validate_executable
+from hwmonitor_mqtt.platforms.installers.pve import (
+    SERVICE_NAME, SNAPSHOT_SERVICE, SNAPSHOT_TIMER, _unit_escape, _validate_trusted_path,
+    _validate_trusted_tree, _validate_executable, install,
+)
+from scripts.source_sender import (
+    DOCKER_SOCKET, SENDER_MODULE, docker_environment, require_containers, require_processes, require_units,
+)
 
 
 def _check_snapshot_path(path):
@@ -20,6 +27,27 @@ def _check_snapshot_path(path):
             continue
         if info.st_uid != 0 or info.st_mode & 0o022 or (not stat.S_ISDIR(info.st_mode) if item != path else not stat.S_ISREG(info.st_mode)):
             raise RuntimeError('untrusted snapshot path')
+
+
+def _check_sender(run, pid=0, *, commands=(), compiled=False):
+    require_units(run, pve=True)
+    if shutil.which('docker') or DOCKER_SOCKET.exists():
+        require_containers(run, pve=True)
+    require_processes(pid, commands=commands, compiled=compiled)
+
+
+def install_native(root, config):
+    def guarded_run(args, **kwargs):
+        if Path(args[0]).name == 'systemctl' and args[-1] == SERVICE_NAME and args[1] in ('enable', 'restart'):
+            try:
+                _check_sender(lambda command: subprocess.run(
+                    command, check=False, capture_output=True, text=True))
+            except (OSError, RuntimeError) as error:
+                print(str(error), file=sys.stderr)
+                raise
+        return subprocess.run(args, **kwargs)
+
+    return install(root, config, run=guarded_run)
 
 
 class PveActivation:
@@ -52,7 +80,31 @@ class PveActivation:
         self.moved = []
 
     def _run(self, args, **kwargs):
+        if args[0] == 'docker':
+            kwargs['env'] = docker_environment()
         return self.run(args, check=False, capture_output=True, text=True, **kwargs)
+
+    def _sender_state(self):
+        result = self._run(['systemctl', 'show', '--all', '--property=LoadState', '--property=ActiveState',
+                            '--property=UnitFileState', '--property=FragmentPath', '--property=DropInPaths',
+                            '--property=MainPID', SERVICE_NAME])
+        fields = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+        dropins = shlex.split(fields.get('DropInPaths', ''))
+        allowed = [str(self.override)] if self.override.is_file() else []
+        if (result.returncode or dropins != allowed or not fields.get('MainPID', '').isdecimal()):
+            raise RuntimeError('cannot determine previous PVE service state')
+        pid = int(fields['MainPID'])
+        state = (fields.get('LoadState'), fields.get('ActiveState'), fields.get('UnitFileState'))
+        if state == ('not-found', 'inactive', '') and not self.unit.exists() and not fields.get('FragmentPath') and not pid:
+            return False, False, 0
+        if (state[0] != 'loaded' or state[1] not in ('active', 'inactive', 'failed')
+                or state[2] not in ('enabled', 'disabled') or not self.unit.is_file()
+                or fields.get('FragmentPath') != str(self.unit) or (state[1] == 'active') != (pid > 1)):
+            raise RuntimeError('unrecognized PVE service state or identity')
+        return state[1] == 'active', state[2] == 'enabled', pid
+
+    def _check_previous(self, pid):
+        _check_sender(self._run, pid, commands=self.previous_commands, compiled=True)
 
     def prepare(self):
         for path in (self.root, self.runtime, self.app, self.venv, self.units, self.unit, self.dropdir, self.override):
@@ -67,21 +119,28 @@ class PveActivation:
             raise RuntimeError('unrecognized sender service')
         if not self.existed and (self.app.exists() or self.venv.exists()):
             raise RuntimeError('unrecognized existing PVE runtime')
+        python = self.venv / 'bin' / 'python'
+        binary = self.app / 'sender'
+        self.source_command = [str(python), '-m', SENDER_MODULE]
+        self.previous_commands = ()
         if self.existed:
-            text = self.unit.read_text()
-            if ('Description=Hardware Monitor MQTT sender for Proxmox VE' not in text
-                    or ('hwmonitor_mqtt.agents.agent_sender_async' not in text and str(self.app / 'sender') not in text)):
+            lines = self.unit.read_text().splitlines()
+            starts = [line for line in lines if line.startswith('ExecStart=')]
+            compiled_start = ['ExecStart=' + _unit_escape(binary)]
+            source_start = ['ExecStart=' + _unit_escape(python) + ' -m ' + SENDER_MODULE]
+            if ('Description=Hardware Monitor MQTT sender for Proxmox VE' not in lines
+                    or 'EnvironmentFile=-' + _unit_escape(self.root / '.env') not in lines
+                    or starts not in (compiled_start, source_start)):
                 raise RuntimeError('unrecognized sender service')
+            self.previous_commands = ([str(binary)] if self.override.is_file() or starts == compiled_start
+                                      else self.source_command,)
         legacy = ('[Service]\nExecStart=\nExecStart=' + _unit_escape(self.app / 'sender')
                   + '\nWorkingDirectory=' + _unit_escape(self.app) + '\n')
         if self.override.exists() and (not self.override.is_file() or self.override.read_text() not in (
                 legacy, legacy + 'Environment=PYTHONIOENCODING=utf-8\n')):
             raise RuntimeError('unrecognized sender override')
-        active = self._run(['systemctl', 'is-active', '--quiet', SERVICE_NAME]).returncode
-        enabled = self._run(['systemctl', 'is-enabled', '--quiet', SERVICE_NAME]).returncode
-        if active not in (0, 3, 4) or enabled not in (0, 1, 4) or self.existed and 4 in (active, enabled):
-            raise RuntimeError('cannot determine previous PVE service state')
-        self.active, self.enabled = active == 0, enabled == 0
+        self.active, self.enabled, pid = self._sender_state()
+        self._check_previous(pid)
         for name in self.adapter_units:
             path = self.units / name
             if path.is_symlink() or path.exists() and not path.is_file():
@@ -99,12 +158,19 @@ class PveActivation:
         _check_snapshot_path(self.snapshot)
 
     def activate(self):
+        active, enabled, pid = self._sender_state()
+        if (active, enabled) != (self.active, self.enabled):
+            raise RuntimeError('PVE sender changed after preparation')
+        self._check_previous(pid)
         self.started = True
-        if self.active:
+        if self.existed:
             self.stop_attempted = True
-            if self._run(['systemctl', 'stop', SERVICE_NAME]).returncode:
+            if self._run(['systemctl', 'disable', '--now', SERVICE_NAME]).returncode:
                 raise RuntimeError('cannot stop previous PVE service')
+            if any(self._sender_state()):
+                raise RuntimeError('previous PVE service stop is unconfirmed')
             self.stopped = True
+        _check_sender(self._run)
         self.runtime.mkdir(mode=0o755, parents=True, exist_ok=True)
         self.backup = Path(tempfile.mkdtemp(prefix='.source-pve-rollback-', dir=self.runtime))
         for name in self.adapter_units:
@@ -133,14 +199,16 @@ class PveActivation:
                 self.moved.append(name)
         self.override.unlink(missing_ok=True)
         self.override_removed = True
+        _check_sender(self._run)
         self.installer_attempted = True
         _validate_trusted_tree(self.root / 'hwmonitor_mqtt')
         _validate_executable(sys.executable)
-        env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8'}
-        code = "import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('hwmonitor_mqtt.platforms.installers.pve', run_name='__main__')"
-        result = self._run([sys.executable, '-I', '-c', code, str(self.root),
-                            '--project-root', str(self.root), '--config-file', str(self.config)],
-                           cwd=self.root, env=env)
+        env = docker_environment({'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8'})
+        code = ("import sys; sys.path.insert(0,sys.argv.pop(1)); "
+                "from scripts.source_pve import install_native; sys.exit(install_native(*sys.argv[1:]))")
+        source = Path(__file__).resolve().parents[1]
+        result = self._run([sys.executable, '-I', '-c', code, str(source), str(self.root),
+                            str(self.config)], cwd=self.root, env=env)
         if result.returncode:
             descriptor, log = tempfile.mkstemp(prefix='.source-pve-failure-', suffix='.log', dir=self.runtime)
             with os.fdopen(descriptor, 'w', encoding='utf-8') as output:
@@ -153,12 +221,10 @@ class PveActivation:
         previous_pid = None
         for _ in range(3):
             self.sleep(1)
-            if self._run(['systemctl', 'is-active', '--quiet', SERVICE_NAME]).returncode:
-                raise RuntimeError('PVE sender did not remain active')
-            status = self._run(['systemctl', 'show', '--property=MainPID', '--value', SERVICE_NAME])
-            pid = status.stdout.strip()
-            if status.returncode or not pid.isdigit() or int(pid) == 0 or previous_pid is not None and pid != previous_pid:
-                raise RuntimeError('PVE sender did not remain stable')
+            active, enabled, pid = self._sender_state()
+            if not active or not enabled or previous_pid is not None and pid != previous_pid:
+                raise RuntimeError('PVE sender did not remain active and stable')
+            _check_sender(self._run, pid, commands=(self.source_command,))
             previous_pid = pid
 
     def recover(self):
@@ -174,11 +240,11 @@ class PveActivation:
                 state = self._run(['systemctl', 'is-active', '--quiet', SERVICE_NAME]).returncode
                 if state != 3 and not (state == 4 and not self.existed and not self.unit.exists()):
                     raise RuntimeError('cannot stop new PVE sender for recovery')
-            if not self.existed and self.unit.exists():
+            if self.unit.exists():
                 disabled = self._run(['systemctl', 'disable', SERVICE_NAME]).returncode
                 if disabled and self._run(['systemctl', 'is-enabled', '--quiet', SERVICE_NAME]).returncode not in (1, 4):
                     raise RuntimeError('cannot disable new PVE sender for recovery')
-        if self.installer_attempted:
+            _check_sender(self._run)
             for name in self.adapter_units:
                 path = self.units / name
                 if self._run(['systemctl', 'stop', name]).returncode:
@@ -256,7 +322,9 @@ class PveActivation:
                         self.snapshot.unlink(missing_ok=True)
             if self._run(['systemctl', 'daemon-reload']).returncode:
                 raise RuntimeError('cannot reload restored PVE service')
-        if self.installer_attempted and self.existed:
+        if self.existed and (self.stopped or self.installer_attempted):
+            if self.enabled:
+                _check_sender(self._run)
             command = 'enable' if self.enabled else 'disable'
             if self._run(['systemctl', command, SERVICE_NAME]).returncode:
                 raise RuntimeError('cannot restore PVE service enablement')
@@ -268,10 +336,19 @@ class PveActivation:
             if existed and (self.installer_attempted or name in self.adapter_stopped):
                 if self._run(['systemctl', 'start' if active else 'stop', name]).returncode:
                     raise RuntimeError('cannot restore snapshot service state')
-        if self.existed and (self.stopped or self.installer_attempted):
-            command = 'restart' if self.active else 'stop'
-            if self._run(['systemctl', command, SERVICE_NAME]).returncode:
-                raise RuntimeError('cannot restore PVE service state')
+        if self.existed and self.active and (self.stopped or self.installer_attempted):
+            try:
+                _check_sender(self._run)
+                if self._run(['systemctl', 'start', SERVICE_NAME]).returncode:
+                    raise RuntimeError('cannot restore PVE service state')
+                active, _, pid = self._sender_state()
+                if not active:
+                    raise RuntimeError('previous PVE sender did not restart')
+                self._check_previous(pid)
+            except BaseException:
+                if self._run(['systemctl', 'disable', '--now', SERVICE_NAME]).returncode:
+                    raise RuntimeError('cannot stop restored PVE sender')
+                raise
         self.finish()
 
     def finish(self):

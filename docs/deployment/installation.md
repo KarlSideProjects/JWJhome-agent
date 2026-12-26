@@ -7,6 +7,12 @@
 - [Linux／PVE 安裝](#在-linux-或-pve-安裝-sender)，script：[bootstrap-source.sh](../../bootstrap-source.sh)。
 - [Windows 安裝](#windows-sender-安裝與注意事項)，script：[bootstrap-source.ps1](../../bootstrap-source.ps1)。
 
+## 一台主機只執行一個 sender
+
+首次安裝和更新都用下方同一行指令。安裝器會自動下載、驗證並解壓縮。更新時，先停止能辨識的舊版，確認沒有殘留的 sender 才啟動新版。Linux 取代原有的 `sys-agent` 容器，PVE 停用舊服務後以同名的 `hwmonitor-mqtt-pve.service` 取代，Windows 先移除舊排程再註冊 `HWMonitorMQTTSender`。更新期間監控會短暫中斷。
+
+若偵測到其他安裝來源、無法查詢本機 Docker、舊程序無法停止或無法確認新程序的身分，請保留錯誤訊息與備份。先查明來源，勿手動再啟動 sender 或同時從另一個目錄安裝。若無法安全回復，主機可能暫時沒有資料。這項檢查涵蓋官方來源安裝流程，無法禁止其他工具事後另開程序。
+
 ## 在 Linux 或 PVE 安裝 Sender
 
 在 Debian、Ubuntu、Raspberry Pi OS 或 Proxmox VE 的 Shell 執行下列命令；需要 `curl`，非 root 使用者需要 `sudo`。安裝器需要 Python 3.11 以上與 `flock`。一般 Linux 使用 Docker Compose v2，PVE 使用原生 systemd；已辨識的既有安裝會保留 `.env` 與 Docker 覆寫檔。未知目錄或有衝突的舊 PVE Docker 容器會停止安裝。一般 Linux 支援 x64 與 64 位元 ARM64，PVE 原生安裝支援 x64。
@@ -51,10 +57,10 @@ HTTPS 連線必須通過設定 CA 的信任鏈與主機名稱驗證。[Python 3.
 
 ### 從舊 Docker sender 遷移到 PVE 原生服務
 
-以下遷移步驟尚待 PVE 實機重裝驗證。先退出監控安裝程序，再以 root 執行。此步驟會暫停舊監控；保留舊容器作為回復備份，不影響 CT／VM：
+僅限從 Docker 遷移到 PVE 原生服務，原生服務更新不需要這一步。先確認該容器是要淘汰的 sender，記下它的重啟原則並停用任何會重新建立它的外部排程，再以 root 執行。以下步驟尚待 PVE 實機重裝驗證。此步驟會暫停舊監控；保留舊容器作為回復備份，不影響 CT／VM：
 
 ```bash
-docker stop sys-agent && docker rename sys-agent sys-agent-before-native
+docker update --restart=no sys-agent && docker stop sys-agent && docker rename sys-agent sys-agent-before-native
 ```
 
 重新執行上方下載安裝命令。停止但仍名為 `sys-agent` 的容器也會阻擋安裝；不要執行會停止其他服務的 `docker compose down`。若備份名稱已存在，先檢查既有備份，不要覆寫。
@@ -66,12 +72,7 @@ systemctl status hwmonitor-mqtt-pve --no-pager
 journalctl -u hwmonitor-mqtt-pve -n 30 --no-pager
 ```
 
-若需回復保留的舊容器，先停用新版，再恢復舊容器名稱與啟動。若新服務尚未建立，略過第一個指令：
-
-```bash
-systemctl disable --now hwmonitor-mqtt-pve
-docker rename sys-agent-before-native sys-agent && docker start sys-agent
-```
+需要回復舊容器時，先停用新版服務，核對沒有殘留程序或其他自動啟動來源，再還原舊容器的名稱與原本的重啟原則。無法確認時，請勿啟動舊容器。
 
 ARM64 與 PVE 來源安裝仍需各自實機驗證。Windows 請使用 [Windows sender 安裝方式](#windows-sender-安裝與注意事項)。
 
@@ -106,19 +107,15 @@ Get-ScheduledTaskInfo -TaskName HWMonitorMQTTSender
 - 舊版 LibreHardwareMonitor 的 WMI namespace（`root/LibreHardwareMonitor`）與 `nvidia-smi` 仍作為 fallback。
 - 安裝後通常不需要重開機；若安裝器顯示 PawnIO 需要重新開機，重開後 CPU 溫度才會出現。
 
-### 清理重複 sender（必要時）
+### 排查重複 sender
 
-來源安裝器更新前會停止執行檔位於此安裝目錄的 sender 與它啟動的 Python，停不掉就不更新也不重新啟動。從其他目錄啟動，或啟動它的上層程序已消失的 Python sender，仍需手動清理：
+安裝器只會清理能確認屬於此次安裝的程序。虛擬環境的 Python 啟動器與它啟動的 Python 子程序可能各有一個 PID。請檢查父子關係與啟動來源，不要按名稱批次終止 Python 或 PowerShell。
 
 ```powershell
+Get-ScheduledTask -TaskName HWMonitorMQTTSender | Select-Object TaskPath,TaskName,State
 Get-CimInstance Win32_Process |
-  Where-Object { $_.CommandLine -match 'hwmonitor_mqtt\.agents\.agent_sender_(windows|async)' -or $_.CommandLine -match 'start_windows_sender\.ps1' } |
-  Select-Object ProcessId, Name, CommandLine
-
-# 確認後再停止
-Get-CimInstance Win32_Process |
-  Where-Object { $_.CommandLine -match 'hwmonitor_mqtt\.agents\.agent_sender_(windows|async)' -or $_.CommandLine -match 'start_windows_sender\.ps1' } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  Where-Object { $_.CommandLine -match 'hwmonitor_mqtt\.agents\.agent_sender_(windows|async)|start_windows_sender\.ps1' -or $_.Name -eq 'sender.exe' } |
+  Select-Object ProcessId,ParentProcessId,ExecutablePath
 ```
 
 ### 主機磁碟容量

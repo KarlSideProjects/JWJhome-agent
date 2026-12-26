@@ -11,21 +11,212 @@ foreach ($required in @('hwmonitor_mqtt', 'scripts/windows/install_windows_sende
     if (-not (Test-Path -LiteralPath (Join-Path $StagedSource $required))) { throw 'Staged source is incomplete.' }
 }
 $taskName = 'HWMonitorMQTTSender'
-$previousTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-if ($previousTask) {
-    $actions = @($previousTask.Actions)
-    $recognized = $false
-    if ($actions.Count -eq 1 -and (Split-Path -Leaf $actions[0].Execute) -ieq 'powershell.exe' -and $actions[0].Arguments) {
-        foreach ($launcher in @((Join-Path $ProjectRoot 'scripts/windows/start_windows_sender.ps1'),
-                (Join-Path $ProjectRoot 'package/scripts/windows/start_windows_sender.ps1'))) {
-            $filePattern = '(?i)(?:^|\s)-File\s+"?' + [regex]::Escape($launcher) + '"?(?:\s|$)'
-            $rootPattern = '(?i)(?:^|\s)-ProjectRoot\s+"?' + [regex]::Escape($ProjectRoot) + '"?(?:\s|$)'
-            if ($actions[0].Arguments -match $filePattern -and $actions[0].Arguments -match $rootPattern) { $recognized = $true }
+$taskPath = '\'
+$sourceLauncher = Join-Path $ProjectRoot 'scripts/windows/start_windows_sender.ps1'
+$compiledLauncher = Join-Path $ProjectRoot 'package/scripts/windows/start_windows_sender.ps1'
+$compiledExe = Join-Path $ProjectRoot 'package/sender.exe'
+$venvPython = Join-Path $ProjectRoot '.venv/Scripts/python.exe'
+$exeToken = '(?:"[^"]+"|[^"\s]+)'
+$senderModule = 'hwmonitor_mqtt\.agents\.agent_sender_windows'
+$senderReference = '\b(?:hwmonitor[-_]?mqtt(?:sender)?|jwjhome-agent|sys-agent|agent_sender(?:_async|_windows)?)\b|\b(?:start_windows_sender\.ps1|sender\.exe)\b'
+$pythonName = '^python(?:w|3(?:\.\d+)?)?\.exe$'
+$pythonModules = 'hwmonitor_mqtt\.agents\.agent_sender(?:_async|_windows)?'
+$pythonScripts = 'agent_sender(?:_async|_windows)?\.py'
+$pythonTarget = '(?:-[a-z]*m\s*(?:"' + $pythonModules + '"|' + $pythonModules + ')|"(?:[^"]*[/\\])?' + $pythonScripts + '"|(?:[^\s"]*[/\\])?' + $pythonScripts + ')(?=\s|$)'
+$pythonOptions = '(?:-[bBdEiIOPsSuvx]+\s+|-[WX]\s*' + $exeToken + '\s+|--\s+)*'
+
+function Test-TaskArgument($Arguments, $Name, $Value) {
+    $literal = [regex]::Escape($Value)
+    return $Arguments -match ('(?:^|\s)-' + $Name + '\s+(?:"' + $literal + '"|' + $literal + ')(?=\s|$)')
+}
+
+function Get-StandardTask {
+    param([switch]$CheckOtherLaunchers)
+    $task = $null
+    $tasks = @(Get-ScheduledTask)
+    $standard = @($tasks | Where-Object TaskName -eq $taskName)
+    if ($standard.Count -gt 1 -or ($standard.Count -eq 1 -and $standard[0].TaskPath -ne $taskPath)) {
+        throw "Refusing unrecognized scheduled task: $taskName"
+    }
+    if ($standard.Count) {
+        $task = $standard[0]
+        $actions = @($task.Actions)
+        if ($actions.Count -ne 1 -or -not $actions[0].Execute -or
+                (Split-Path -Leaf $actions[0].Execute) -ine 'powershell.exe' -or
+                $task.State -notin @('Running', 'Ready', 'Disabled') -or $task.Settings.MultipleInstances -notin @('IgnoreNew', 2)) {
+            throw "Refusing unrecognized scheduled task: $taskName"
+        }
+        $arguments = $actions[0].Arguments
+        $file = '^(?:-NoProfile\s+)?(?:-ExecutionPolicy\s+Bypass\s+)?-File\s+'
+        $options = '(?:\s+-UseUv|\s+-(?:ProjectRoot|PythonExe|SenderExe|UvExe|UvCacheDir|UvPythonInstallDir|LhmPath)\s+' + $exeToken + ')*\s*$'
+        $sourceAction = (Test-TaskArgument $arguments 'File' $sourceLauncher) -and $arguments -notmatch '\s-SenderExe\s'
+        $compiledAction = (Test-TaskArgument $arguments 'File' $compiledLauncher) -and (Test-TaskArgument $arguments 'SenderExe' $compiledExe)
+        if ($arguments -notmatch ($file + $exeToken + $options) -or -not (Test-TaskArgument $arguments 'ProjectRoot' $ProjectRoot) -or
+                -not ($sourceAction -or $compiledAction)) {
+            throw "Refusing unrecognized scheduled task: $taskName"
         }
     }
-    if (-not $recognized -or $previousTask.State -notin @('Running', 'Ready', 'Disabled')) { throw "Refusing unrecognized scheduled task: $taskName" }
+    if ($CheckOtherLaunchers) {
+        foreach ($other in $tasks) {
+            if ($other.TaskName -eq $taskName) { continue }
+            if ("$($other.TaskName) $($other.Actions.Execute) $($other.Actions.Arguments) $($other.Actions.WorkingDirectory)" -match $senderReference) {
+                throw "Another sender scheduled task exists: $($other.TaskPath)$($other.TaskName)"
+            }
+        }
+        foreach ($entry in @(Get-CimInstance -ClassName Win32_Service) + @(Get-CimInstance -ClassName Win32_StartupCommand)) {
+            if ("$($entry.Name) $($entry.DisplayName) $($entry.PathName) $($entry.Command)" -match $senderReference) {
+                throw "Another sender service or startup entry exists: $($entry.Name)"
+            }
+        }
+        $docker = Get-Command docker.exe -CommandType Application -ErrorAction SilentlyContinue
+        if ($docker) {
+            $preference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                $containers = & $docker.Source --host npipe:////./pipe/docker_engine --tls=false --tlsverify=false ps -a --no-trunc --format '{{.Names}} {{.Image}} {{.Command}}' 2>$null
+                $dockerExit = $LASTEXITCODE
+            } finally { $ErrorActionPreference = $preference }
+            if ($dockerExit -ne 0) { throw 'Cannot inspect the local Docker daemon.' }
+            if ($containers -match ($senderReference + '|/app/sender(?:\s|"|$)')) {
+                throw 'Another sender container exists in local Docker.'
+            }
+        }
+    }
+    $task
 }
-$previousXml = if ($previousTask) { Export-ScheduledTask -TaskName $taskName } else { $null }
+
+function Get-SenderProcesses {
+    $processes = @(Get-CimInstance -ClassName Win32_Process)
+    if (-not $processes.Count) { throw 'Cannot inspect sender processes.' }
+    foreach ($process in $processes) {
+        if ($process.ProcessId -eq $PID) { continue }
+        $command = $process.CommandLine
+        $python = $process.Name -match $pythonName
+        $compiled = $process.Name -in @('sender.exe', 'hwmonitor-mqtt.exe', 'jwjhome-agent.exe', 'sys-agent.exe')
+        if (-not $command -and ($python -or $compiled -or $process.Name -ieq 'uv.exe')) {
+            throw "Cannot inspect potential sender PID $($process.ProcessId)."
+        }
+        $sensorDump = $command -match 'agent_sender_windows(?:\.py)?"?\s+(?:.*\s)?(?:"--dump-sensors"|--dump-sensors)(?=\s|$)'
+        if ($compiled -or
+                ($python -and $command -match ('^\s*' + $exeToken + '\s+' + $pythonOptions + $pythonTarget) -and -not $sensorDump) -or
+                ($process.Name -ieq 'uv.exe' -and $command -match ('\s' + $pythonTarget)) -or
+                ($process.Name -in @('powershell.exe', 'pwsh.exe') -and $command -match '\s-File\s+(?:"[^"]*[/\\]?start_windows_sender\.ps1"|[^\s"]*start_windows_sender\.ps1)(?=\s|$)')) {
+            $process
+        }
+    }
+}
+
+function Get-TaskEngineIds {
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    $scheduler.Connect()
+    $folder = $scheduler.GetFolder($taskPath)
+    $registered = $folder.GetTask($taskName)
+    $instances = $registered.GetInstances(0)
+    if ($instances.Count -gt 1) { throw 'The sender task has multiple running instances.' }
+    if ($instances.Count -eq 1) {
+        $instances.Item(1).EnginePID
+        # Current Windows can launch executable actions directly from the Schedule service.
+        (Get-CimInstance -ClassName Win32_Service -Filter "Name = 'Schedule'").ProcessId
+    }
+}
+
+function Get-TaskProcessChain($Task, $Processes) {
+    if (-not $Task -or $Task.State -ne 'Running' -or -not $Processes.Count) { return }
+    $engineIds = @(Get-TaskEngineIds | Where-Object { $_ -gt 0 })
+    if (-not $engineIds.Count) { return }
+    $launchArgs = $Task.Actions[0].Arguments
+    $arguments = '^\s*' + $exeToken + '\s+' + [regex]::Escape($launchArgs.Trim()) + '\s*$'
+    $launchers = @($Processes | Where-Object {
+        $_.Name -ieq 'powershell.exe' -and ($_.ProcessId -in $engineIds -or $_.ParentProcessId -in $engineIds) -and
+        $_.CreationDate -and $_.ExecutablePath -and $_.CommandLine -match $arguments
+    })
+    if ($launchers.Count -ne 1) { return }
+    $process = $launchers[0]
+    $process
+    $compiled = Test-TaskArgument $launchArgs 'File' $compiledLauncher
+    if ($launchArgs -match '\s-UseUv(?:\s|$)') {
+        $uv = @($Processes | Where-Object { $_.ParentProcessId -eq $process.ProcessId -and $_.CreationDate -ge $process.CreationDate -and
+            $_.Name -ieq 'uv.exe' -and $_.ExecutablePath -and (Test-TaskArgument $launchArgs 'UvExe' $_.ExecutablePath) })
+        if ($uv.Count -ne 1) { return }
+        $process = $uv[0]
+        $process
+    }
+    for ($level = 0; $level -lt 2; $level++) {
+        $children = @($Processes | Where-Object {
+            $_.ParentProcessId -eq $process.ProcessId -and $_.CreationDate -ge $process.CreationDate -and $_.ExecutablePath -and
+            (($compiled -and $_.Name -ieq 'sender.exe' -and ($level -eq 1 -or $_.ExecutablePath -ieq $compiledExe)) -or
+             (-not $compiled -and $_.Name -match $pythonName -and $_.CommandLine -match ('^\s*' + $exeToken + '\s+-m\s+' + $senderModule + '\s*$') -and
+                ($level -eq 1 -or $_.ExecutablePath -ieq $venvPython -or (Test-TaskArgument $launchArgs 'PythonExe' $_.ExecutablePath))))
+        })
+        if ($children.Count -ne 1) { return }
+        $process = $children[0]
+        $process
+    }
+}
+
+function Assert-NoSender {
+    if (@(Get-SenderProcesses).Count) { throw 'Another sender process is present. No sender was started.' }
+}
+
+function Stop-OwnedTask($Task, $KnownProcesses) {
+    if ($Task.State -ne 'Disabled') { Disable-ScheduledTask -TaskName $taskName -TaskPath $taskPath | Out-Null }
+    if ($Task.State -eq 'Running' -or @(Get-TaskEngineIds).Count) { Stop-ScheduledTask -TaskName $taskName -TaskPath $taskPath }
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        $remaining = @(Get-SenderProcesses)
+        if (-not $remaining.Count -and (Get-ScheduledTask -TaskName $taskName -TaskPath $taskPath).State -eq 'Disabled' -and
+                -not @(Get-TaskEngineIds).Count) { return }
+        foreach ($known in $KnownProcesses) {
+            if ($remaining.Where({ $_.ProcessId -eq $known.ProcessId -and $_.CreationDate -eq $known.CreationDate }).Count -eq 0) { continue }
+            # Hold the process handle and verify the creation time before killing a saved PID.
+            $process = Get-Process -Id $known.ProcessId -ErrorAction SilentlyContinue
+            if (-not $process) { continue }
+            try {
+                $null = $process.Handle
+                if ([math]::Abs(($process.StartTime - $known.CreationDate).TotalMilliseconds) -lt 0.001 -and $process.Path -ieq $known.ExecutablePath) {
+                    $process.Kill()
+                }
+            } catch {
+                if (-not $process.HasExited) { throw }
+            } finally { $process.Dispose() }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Previous sender process did not stop or another sender appeared.'
+}
+
+function Start-OnlySender {
+    $task = Get-StandardTask -CheckOtherLaunchers
+    if (-not $task -or $task.State -ne 'Ready') { throw 'Sender task is not ready to start.' }
+    Assert-NoSender
+    Start-ScheduledTask -TaskName $taskName -TaskPath $taskPath
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    $stableUntil = $null
+    $previousLeaf = $null
+    do {
+        Start-Sleep -Milliseconds 500
+        $running = Get-ScheduledTask -TaskName $taskName -TaskPath $taskPath
+        $senders = @(Get-SenderProcesses)
+        $chain = @(Get-TaskProcessChain $running $senders)
+        if ($chain.Count) { $script:startupChain = $chain }
+        if ($chain.Count -ne $senders.Count) { throw 'An unexpected or duplicate sender process appeared during startup.' }
+        $leaf = if ($chain.Count -gt 1 -and $chain[-1].Name -ine 'uv.exe') { $chain[-1] } else { $null }
+        if ($leaf) {
+            if ($leaf.ProcessId -ne $previousLeaf.ProcessId -or $leaf.CreationDate -ne $previousLeaf.CreationDate) {
+                $previousLeaf = $leaf
+                $stableUntil = [DateTime]::UtcNow.AddSeconds(5)
+            } elseif ([DateTime]::UtcNow -ge $stableUntil) { return }
+        } elseif ($stableUntil) { throw 'Sender process stopped during startup.' }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'Sender did not reach a stable running state.'
+}
+
+$previousTask = Get-StandardTask -CheckOtherLaunchers
+$senders = @(Get-SenderProcesses)
+$previousChain = @(Get-TaskProcessChain $previousTask $senders)
+if ($senders.Count -ne $previousChain.Count -or ($previousTask -and $previousTask.State -eq 'Running' -and -not $previousChain.Count)) {
+    throw 'An unexpected, detached or duplicate sender process is present.'
+}
+$previousXml = if ($previousTask) { Export-ScheduledTask -TaskName $taskName -TaskPath $taskPath } else { $null }
 $wasRunning = $previousTask -and $previousTask.State -eq 'Running'
 $backup = Join-Path $ProjectRoot ('source-backup-' + [guid]::NewGuid().ToString('N'))
 $marker = Join-Path $ProjectRoot '.hwmonitor-mqtt-bootstrap'
@@ -35,8 +226,8 @@ $names = @('hwmonitor_mqtt', 'scripts', 'pyproject.toml', 'uv.lock', 'install.sh
            '.venv', '.uv-cache', '.uv-python', 'third_party')
 $movedOld = [Collections.Generic.List[string]]::new()
 $movedNew = [Collections.Generic.List[string]]::new()
-$stopped = $false
-$stopIssued = $false
+$previousTaskChanged = $false
+$startupChain = @()
 $installerAttempted = $false
 $markerCommitted = $false
 $envPath = Join-Path $ProjectRoot '.env'
@@ -44,42 +235,13 @@ $envBackup = Join-Path $backup '.env'
 New-Item -ItemType Directory -Path $backup | Out-Null
 if ($previousXml) { [IO.File]::WriteAllText((Join-Path $backup 'task.xml'), $previousXml, [Text.UTF8Encoding]::new($false)) }
 [IO.File]::WriteAllText($markerTemp, $Source + "`n", [Text.UTF8Encoding]::new($false))
-$taskSenderExe = if ($previousTask -and $actions[0].Arguments -match '(?:^|\s)-SenderExe\s+("[^"]+"|\S+)') { $Matches[1].Trim('"') } else { '' }
-$knownSenders = @{}  # Shared so recovery still recognizes a child whose parent has already gone.
-function Stop-LeftoverSender {
-    # Stopping the task ends only its powershell.exe; the sender it started keeps publishing.
-    $prefix = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-    # Only "<python> -m <module>" with nothing before or after it is a running sender.
-    $module = '^\s*("[^"]+"|\S+)\s+-m\s+hwmonitor_mqtt\.agents\.agent_sender_windows\s*$'
-    for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        $processes = @(Get-CimInstance -ClassName Win32_Process)
-        $owned = @($processes | Where-Object {
-            $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
-            ($_.CommandLine -match $module -or $_.Name -ieq 'sender.exe' -or $_.ExecutablePath -ieq $taskSenderExe) })
-        # A venv python.exe runs the real interpreter from outside the project as its child.
-        $children = @($processes | Where-Object { @($owned | ForEach-Object { $_.ProcessId }) -contains $_.ParentProcessId -and $_.CommandLine -match $module })
-        foreach ($process in $owned + $children) { $knownSenders[[string]$process.ProcessId] = $process.CreationDate }
-        # The creation time rules out a reused PID.
-        $remaining = @($processes | Where-Object { $knownSenders.ContainsKey([string]$_.ProcessId) -and $knownSenders[[string]$_.ProcessId] -eq $_.CreationDate })
-        if (-not $remaining.Count) { return }
-        Stop-Process -Id @($remaining | ForEach-Object { $_.ProcessId }) -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 500
-    }
-    throw 'Previous sender process did not stop.'
-}
-function Stop-TaskAndWait {
-    param([switch]$TrackPrevious)
-    if ($TrackPrevious) { $script:stopIssued = $true }
-    Stop-ScheduledTask -TaskName $taskName
-    for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { Stop-LeftoverSender; return }
-        Start-Sleep -Milliseconds 500
-    }
-    throw 'Scheduled task did not stop.'
-}
 try {
-    if ($wasRunning) { Stop-TaskAndWait -TrackPrevious; $stopped = $true }
-    else { Stop-LeftoverSender }
+    if ($previousTask) {
+        $previousTaskChanged = $true
+        Stop-OwnedTask $previousTask $previousChain
+        Unregister-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Confirm:$false
+    }
+    Assert-NoSender
     if ($StagedEnv) {
         [IO.File]::Replace($StagedEnv, $envPath, $envBackup)
     }
@@ -103,33 +265,20 @@ try {
         $installerExit = $LASTEXITCODE
     } finally { $ErrorActionPreference = $previousErrorPreference }
     if ($installerExit -ne 0) { throw "Windows task installer failed with exit code $installerExit" }
-    Start-ScheduledTask -TaskName $taskName
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    do {
-        Start-Sleep -Milliseconds 500
-        $state = (Get-ScheduledTask -TaskName $taskName).State
-    } while ($state -ne 'Running' -and [DateTime]::UtcNow -lt $deadline)
-    if ($state -ne 'Running') { throw 'New sender did not start.' }
-    $stableUntil = [DateTime]::UtcNow.AddSeconds(5)
-    do {
-        Start-Sleep -Milliseconds 500
-        if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') { throw 'New sender stopped during startup.' }
-    } while ([DateTime]::UtcNow -lt $stableUntil)
+    Start-OnlySender
     if (Test-Path -LiteralPath $marker) { [IO.File]::Replace($markerTemp, $marker, $markerBackup) }
     else { [IO.File]::Move($markerTemp, $marker) }
     $markerCommitted = $true
 } catch {
     $failure = $_
     try {
-        if ($stopIssued -and -not $stopped) {
-            if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') { throw 'Previous stop remains unconfirmed.' }
-            # Restarting the task beside a sender that will not stop would publish twice.
-            Stop-LeftoverSender
-            $stopped = $true
-        }
         if ($installerAttempted) {
-            $currentTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            if ($currentTask -and $currentTask.State -eq 'Running') { Stop-TaskAndWait } else { Stop-LeftoverSender }
+            $currentTask = Get-StandardTask
+            if ($currentTask) {
+                $currentChain = @(Get-TaskProcessChain $currentTask @(Get-SenderProcesses))
+                Stop-OwnedTask $currentTask ($startupChain + $currentChain)
+                Unregister-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Confirm:$false
+            } else { Assert-NoSender }
             foreach ($name in @('.venv', '.uv-cache', '.uv-python', 'third_party')) {
                 $generated = Join-Path $ProjectRoot $name
                 if ((Test-Path -LiteralPath $generated) -and -not $movedNew.Contains($name)) {
@@ -148,9 +297,30 @@ try {
             if (Test-Path -LiteralPath $envPath) { [IO.File]::Replace($envBackup, $envPath, [NullString]::Value) }
             else { [IO.File]::Move($envBackup, $envPath) }
         }
-        if ($previousXml -and $installerAttempted) { Register-ScheduledTask -TaskName $taskName -Xml $previousXml -Force | Out-Null }
-        elseif (-not $previousXml -and $installerAttempted) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue }
-        if ($wasRunning -and $stopped) { Start-ScheduledTask -TaskName $taskName }
+        if ($previousTaskChanged) {
+            if (-not $installerAttempted) {
+                $currentTask = Get-StandardTask
+                if ($currentTask) {
+                    Stop-OwnedTask $currentTask $previousChain
+                    Unregister-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Confirm:$false
+                }
+            }
+            [void](Get-StandardTask -CheckOtherLaunchers)
+            Assert-NoSender
+            Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Xml $previousXml -Force | Out-Null
+            if ($wasRunning) {
+                $startupChain = @()
+                try { Start-OnlySender } catch {
+                    $restartError = $_
+                    $currentTask = Get-StandardTask
+                    if ($currentTask) {
+                        $currentChain = @(Get-TaskProcessChain $currentTask @(Get-SenderProcesses))
+                        Stop-OwnedTask $currentTask ($startupChain + $currentChain)
+                    }
+                    throw $restartError
+                }
+            }
+        }
         Remove-Item -LiteralPath $backup -Recurse -Force
     } catch {
         throw "Activation failed: $failure. Recovery failed: $_. Backup retained at $backup."

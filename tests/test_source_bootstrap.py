@@ -251,13 +251,23 @@ def test_linux_bootstrap_activates_source_and_preserves_existing_settings(tmp_pa
     source = tmp_path / ('hwmonitor-mqtt-' + commit)
     scripts = source / 'scripts'
     scripts.mkdir(parents=True)
-    for name in ('source_linux_install.py', 'source_deploy.py', 'source_docker.py', 'source_config.py'):
+    for name in ('source_linux_install.py', 'source_deploy.py', 'source_docker.py', 'source_config.py', 'source_sender.py'):
         shutil.copy2(BOOTSTRAP.parent / 'scripts' / name, scripts / name)
     platforms = source / 'hwmonitor_mqtt' / 'platforms'
     platforms.mkdir(parents=True)
     (platforms / 'detect.py').write_text(
         'from types import SimpleNamespace\n'
         'def detect_target(): return SimpleNamespace(system="linux", distribution="debian")\n')
+    proc = tmp_path / 'proc'
+    namespace = proc / 'self' / 'ns' / 'pid'
+    namespace.parent.mkdir(parents=True)
+    namespace.symlink_to('pid:[test]')
+    systemd = tmp_path / 'systemd'
+    systemd.mkdir()
+    guard = scripts / 'source_sender.py'
+    guard.write_text(guard.read_text().replace("Path('/proc')", f'Path({str(proc)!r})') +
+                     f'\nSYSTEMD_RUNTIME = SYSTEMD_CONFIGURATION = Path({str(systemd)!r})\n'
+                     f'CRON_CONFIGURATION = ()\nCRON_SPOOL = Path({str(tmp_path / "cron")!r})\n')
     for name in ('Dockerfile.source', 'Dockerfile.source.dockerignore',
                  'docker-compose.linux.yml', 'docker-compose.source.yml'):
         shutil.copy2(BOOTSTRAP.parent / name, source / name)
@@ -271,7 +281,7 @@ def test_linux_bootstrap_activates_source_and_preserves_existing_settings(tmp_pa
         'id': '#!/bin/sh\necho 0\n',
         'uname': '#!/bin/sh\necho x86_64\n',
         'stat': '#!/bin/sh\nif [ "$2" = "%u" ]; then echo 0; else exec /usr/bin/stat "$@"; fi\n',
-        'systemctl': '#!/bin/sh\nprintf "LoadState=not-found\\nActiveState=inactive\\nUnitFileState=\\n"\n',
+        'systemctl': '#!/bin/sh\n[ "$1" = show ] || exit 0\nprintf "LoadState=not-found\\nActiveState=inactive\\nUnitFileState=\\n"\n',
         'curl': '''#!/bin/sh
 while [ "$#" -gt 0 ]; do
   case "$1" in https://*) url=$1 ;; --output) shift; out=$1 ;; esac
@@ -285,27 +295,45 @@ case "$url" in
 esac
 ''',
         'docker': '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, shutil, sys
 from pathlib import Path
 args = sys.argv[1:]
 root = Path(os.environ['HWMONITOR_BOOTSTRAP_ROOT'])
 state = Path(os.environ['DOCKER_STATE'])
-if args[:2] == ['compose', 'version']:
+if args[:2] == ['compose', 'version'] or args[0] == 'ps':
     sys.exit(0)
 if args[0] == 'compose' and 'config' in args:
-    print(json.dumps({'services': {'sys_agent': {'build': {'context': str(root), 'dockerfile': 'Dockerfile.source'}}}})); sys.exit(0)
+    service = {'build': {'context': str(root), 'dockerfile': 'Dockerfile.source'},
+               'container_name': 'sys-agent', 'pid': 'host'}
+    print(json.dumps({'services': {'sys_agent': service}})); sys.exit(0)
 if args[:2] == ['inspect', 'sys-agent']:
     if not state.exists():
         print('No such object: sys-agent', file=sys.stderr); sys.exit(1)
     print(state.read_text()); sys.exit(0)
-if args[0] == 'compose' and 'up' in args:
+if args[0] == 'compose' and 'create' in args:
     data = {'Id': 'new-id', 'Image': 'sha256:new', 'RestartCount': 0,
-            'State': {'Status': 'running', 'Running': True, 'Pid': 123},
+            'State': {'Status': 'created', 'Running': False, 'Pid': 0},
             'Config': {'Image': 'test:latest', 'Labels': {
                 'com.docker.compose.project.working_dir': str(root),
                 'com.docker.compose.service': 'sys_agent',
                 'com.docker.compose.project.config_files': str(root / 'docker-compose.linux.yml') + ',' + str(root / 'docker-compose.source.yml')}}}
     state.write_text(json.dumps(data)); sys.exit(0)
+process = root.parent / 'proc' / '123'
+if args == ['start', 'new-id']:
+    data = json.loads(state.read_text())
+    (process / 'ns').mkdir(parents=True)
+    (process / 'ns' / 'pid').symlink_to('pid:[test]')
+    (process / 'cmdline').write_bytes(bytes([0]).join([
+        b'python', b'-m', b'hwmonitor_mqtt.agents.agent_sender_async', b'']))
+    data['State'] = {'Status': 'running', 'Running': True, 'Pid': 123}
+    state.write_text(json.dumps(data)); sys.exit(0)
+if args == ['stop', 'new-id']:
+    data = json.loads(state.read_text())
+    shutil.rmtree(process)
+    data['State'] = {'Status': 'exited', 'Running': False, 'Pid': 0}
+    state.write_text(json.dumps(data)); sys.exit(0)
+if args == ['rm', 'new-id']:
+    state.unlink(); sys.exit(0)
 sys.exit(1)
 ''',
     }
