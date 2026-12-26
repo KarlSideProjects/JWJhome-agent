@@ -1,0 +1,19 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "f38a56f57b33cc19b275623b451b95df40e3082ff53b0a010afcf8c4492e456f",
+  "reviewer": "Codex 獨立審查代理 review_agent_docs",
+  "verdict": "pass",
+  "evidence": [
+    "本批初審，未使用缺陷複核。比較基準 39e797d46412e8c72df35da559ab4a0714f73b82，工作目錄 README.md 的 Git blob 為 ace341516185cb84142cbac608e38a5a5ebab7b7。已重讀最終差異及 flow_checker.py explain 的兩項指紋。",
+    "對照 sender.source-lifecycle、sender.distribution、sender.pve-local 流程圖、contracts.md、windows-docker-contract.md 和 docs/deployment/installation.md。以斷言比對 HEAD 的兩條安裝指令及本機文件連結與錨點，均通過。",
+    "核讀 bootstrap-source.sh、scripts/source_linux_install.py、source_docker.py、source_pve.py 及 source_sender.py，確認 Docker 與原生 PVE 的舊版停止、衝突檢查及啟動後驗證。對照 bootstrap-source.ps1 和 scripts/windows/activate_source.ps1 的設定保留、排程替換及回復。兩邊的成功輸出都有 Sender instances: 1、Legacy startup: no conflicts found 和 MQTT: not verified。",
+    "初審期間執行 .venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests/test_source_bootstrap.py tests/test_source_acceptance.py tests/test_source_linux_install.py tests/test_source_docker.py tests/test_source_pve.py tests/test_windows_source_doctor.py tests/test_windows_source_bootstrap.py tests/test_windows_source_activation.py，276 項通過，3 項跳過。",
+    "補上 sender 中文釋義後，重跑 tests/test_source_bootstrap.py 及 tests/test_source_acceptance.py，96 項通過。核讀 scripts/release-tests/source_fixture.py 的 bootstrap_command 及對應測試，確認可從 README 取出唯一一條 Linux 安裝指令、通過 Bash 語法檢查並指向測試替身。"
+  ],
+  "rationale": "新版 README 說明每台主機只執行一個採集程式，區分本機啟動檢查和顯示端收訊。安裝指令、衝突處理與診斷輸出符合現行流程。",
+  "findings": [],
+  "limitations": [
+    "跳過 32 位元 Windows PowerShell、真實 Windows 程序與工作排程器三項測試。未執行實機安裝、完整 VM、正式 MQTT 收訊或遠端 CI。",
+    "程式索引早於本次變更，已直接核對工作目錄的文件、程式與測試。"
+  ]
+}
