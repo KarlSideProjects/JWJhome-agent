@@ -1,0 +1,16 @@
+{
+  "feature": "sender.license",
+  "fingerprint": "765fb3071a7c752467f5994b0a1438fb1fe604fb4c6b56e67d513224773f8bcc",
+  "reviewer": "Codex 獨立審查代理 review_agent_docs",
+  "verdict": "pass",
+  "evidence": [
+    "本批初審，未使用缺陷複核。比較基準 39e797d46412e8c72df35da559ab4a0714f73b82，工作目錄 README.md 的 Git blob 為 ace341516185cb84142cbac608e38a5a5ebab7b7。已重讀最終差異及 flow_checker.py explain 的兩項指紋。",
+    "對照 docs/flows/sender.license.mmd 和 contracts.md，核讀 LICENSE 的 GPL 第三版標題、pyproject.toml 的依賴宣告與 release-public/LICENSE-NOTICE.md 的適用範圍。這三份檔案均無差異。",
+    "以本機斷言確認 README 的 GPL v3 行、檔案連結與章節錨點，並比對基準版本的兩條安裝指令，全部通過。"
+  ],
+  "rationale": "README 保留原始碼的 GPL v3 聲明與 LICENSE 連結。調整安裝步驟和發布政策的位置沒有改動授權範圍。",
+  "findings": [],
+  "limitations": [
+    "審查限於本次文件差異，未檢查發行套件或第三方授權合規性。"
+  ]
+}

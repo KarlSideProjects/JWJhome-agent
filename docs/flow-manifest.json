@@ -211,7 +211,7 @@
     {
       "path": "README.md",
       "kind": "file",
-      "md5": "b2851256699d344177a839578208fe35"
+      "md5": "850dff48c33db88966e503ac3f782e4f"
     },
     {
       "path": "LICENSE",
@@ -4800,6 +4800,20 @@
       "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u4ee3\u7406 sender_independent",
       "verdict": "pass",
       "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/6a82702c7060f3a9afe165dc932dd206e1cbfc0e38bf018b108daf9fad3dd2cb.json"
+    },
+    {
+      "feature": "sender.license",
+      "fingerprint": "765fb3071a7c752467f5994b0a1438fb1fe604fb4c6b56e67d513224773f8bcc",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u4ee3\u7406 review_agent_docs",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.license/765fb3071a7c752467f5994b0a1438fb1fe604fb4c6b56e67d513224773f8bcc.json"
+    },
+    {
+      "feature": "sender.source-lifecycle",
+      "fingerprint": "f38a56f57b33cc19b275623b451b95df40e3082ff53b0a010afcf8c4492e456f",
+      "reviewer": "Codex \u7368\u7acb\u5be9\u67e5\u4ee3\u7406 review_agent_docs",
+      "verdict": "pass",
+      "evidence": "docs/flow-evidence/reviews/sender.source-lifecycle/f38a56f57b33cc19b275623b451b95df40e3082ff53b0a010afcf8c4492e456f.json"
     }
   ],
   "policy_inputs": [
