@@ -3,148 +3,164 @@ import subprocess
 
 import pytest
 
+from scripts import source_sender
 from scripts.source_docker import DockerActivation
 from scripts.source_deploy import deploy_source
 
 
-def inspect(root, *, container_id='container-id', running=True):
-    return json.dumps({
-        'Id': container_id,
-        'Image': 'sha256:oldimage',
-        'Config': {'Image': 'old-sender:latest', 'Labels': {
-            'com.docker.compose.project.working_dir': str(root),
-            'com.docker.compose.service': 'sys_agent',
-            'com.docker.compose.project.config_files': str(root / 'docker-compose.linux.yml'),
-        }},
-        'State': {'Status': 'running' if running else 'exited',
-                  'Running': running, 'Pid': 123 if running else 0},
-        'RestartCount': 0,
-    })
+class Docker:
+    def __init__(self, root, monkeypatch, *, existing=False):
+        self.root = root
+        self.calls = []
+        self.containers = []
+        self.extra_processes = {}
+        self.missing = 'No such object: sys-agent'
+        self.on_create = lambda _: None
+        self.on_start = lambda _: None
+        self.on_stop = lambda _: None
+        self.service = {'build': {'context': str(root), 'dockerfile': 'Dockerfile.source'},
+                        'container_name': 'sys-agent', 'pid': 'host'}
+        self.base = str(root / 'docker-compose.linux.yml')
+        self.source = str(root / 'docker-compose.source.yml')
+        self.current = self.make('old', [self.base], running=True) if existing else None
+        monkeypatch.setattr(source_sender, 'SYSTEMD_RUNTIME', root / 'non-systemd')
+        monkeypatch.setattr(source_sender, 'require_launchers', lambda: None)
+        monkeypatch.setattr(source_sender, 'sender_processes', self.processes)
 
+    def make(self, identity, files, *, running=False):
+        return {
+            'Id': identity,
+            'Image': 'sha256:oldimage',
+            'Config': {'Image': 'old-sender:latest', 'Labels': {
+                'com.docker.compose.project.working_dir': str(self.root),
+                'com.docker.compose.service': 'sys_agent',
+                'com.docker.compose.project.config_files': ','.join(files),
+            }},
+            'State': {'Status': 'running' if running else 'exited', 'Running': running, 'Pid': 123 if running else 0},
+            'RestartCount': 0,
+        }
 
-def source_config(root):
-    return json.dumps({'services': {'sys_agent': {'build': {
-        'context': str(root), 'dockerfile': 'Dockerfile.source'}}}})
+    def processes(self):
+        current = self.current
+        processes = dict(self.extra_processes)
+        if current and current['State']['Running']:
+            processes[123] = ['python', '-m', source_sender.SENDER_MODULE]
+        return processes
+
+    def run(self, args, **kwargs):
+        self.calls.append(args)
+
+        def result(code=0, stdout='', stderr=''):
+            return subprocess.CompletedProcess(args, code, stdout, stderr)
+
+        if args[:2] == ['docker', 'ps']:
+            return result(stdout='\n'.join(map(json.dumps, self.containers)))
+        if args[:3] == ['docker', 'inspect', 'sys-agent']:
+            return result(stdout=json.dumps(self.current)) if self.current else result(1, stderr=self.missing)
+        if args[:3] == ['docker', 'image', 'inspect']:
+            return result(stdout='sha256:oldimage\n') if '--format' in args else result(1)
+        if args[:2] == ['docker', 'compose'] and 'config' in args:
+            return result(stdout=json.dumps({'services': {'sys_agent': self.service}}))
+        if args[:2] == ['docker', 'compose'] and 'create' in args:
+            is_new = '--build' in args
+            self.current = self.make('new' if is_new else 'restored', [self.base, self.source] if is_new else [self.base])
+            self.on_create(is_new)
+        if args[:2] in (['docker', 'start'], ['docker', 'stop']):
+            assert self.current['Id'] == args[-1]
+            running = args[1] == 'start'
+            self.current['State'] = {'Status': 'running' if running else 'exited',
+                                     'Running': running, 'Pid': 123 if running else 0}
+            (self.on_start if running else self.on_stop)(args[-1])
+        if args[:2] == ['docker', 'rm']:
+            assert self.current['Id'] == args[-1]
+            assert not self.current['State']['Running']
+            self.current = None
+        return result()
+
+    def activation(self):
+        return DockerActivation(self.root, run=self.run, sleep=lambda _: None)
 
 
 @pytest.mark.parametrize('missing_error', ['No such object: sys-agent', 'error: no such object: sys-agent'])
-def test_fresh_install_builds_source_and_requires_stable_sender(tmp_path, missing_error):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:2] == ['docker', 'compose'] and 'config' in args:
-            return subprocess.CompletedProcess(args, 0, source_config(tmp_path), '')
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            count = sum(c[:3] == args[:3] for c in calls)
-            if count <= 2:
-                return subprocess.CompletedProcess(args, 1, '', missing_error)
-            return subprocess.CompletedProcess(args, 0, inspect(tmp_path), '')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+def test_fresh_install_builds_source_and_requires_stable_sender(tmp_path, monkeypatch, missing_error):
+    docker = Docker(tmp_path, monkeypatch)
+    docker.missing = missing_error
+    activation = docker.activation()
     activation.prepare()
     activation.activate()
-    up = next(call for call in calls if 'up' in call)
-    assert str(tmp_path / 'docker-compose.source.yml') in up
-    assert '--build' in up
-    assert sum(call[:3] == ['docker', 'inspect', 'sys-agent'] for call in calls) == 5
+    create = next(call for call in docker.calls if 'create' in call)
+    assert docker.source in create
+    assert '--build' in create
+    assert docker.calls.index(create) < docker.calls.index(['docker', 'start', 'new'])
+    assert docker.current['State']['Running']
 
 
-def test_rejects_unrelated_existing_container_without_replacing_it(tmp_path):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        unrelated = json.loads(inspect(tmp_path))
-        unrelated['Config']['Labels'] = {}
-        return subprocess.CompletedProcess(args, 0, json.dumps(unrelated), '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+def test_update_stops_and_removes_old_sender_before_starting_new(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+    activation = docker.activation()
+    activation.prepare()
+    activation.activate()
+    stop = docker.calls.index(['docker', 'stop', 'old'])
+    remove = docker.calls.index(['docker', 'rm', 'old'])
+    start = docker.calls.index(['docker', 'start', 'new'])
+    assert stop < remove < start
+
+
+def test_rejects_unrelated_existing_container_without_replacing_it(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+    docker.current['Config']['Labels'] = {}
     with pytest.raises(RuntimeError, match='unrecognized'):
-        activation.prepare()
-    assert not any('up' in call or 'rm' in call for call in calls)
+        docker.activation().prepare()
+    assert not any(call[1] in ('stop', 'rm', 'start') for call in docker.calls)
 
 
-def test_fresh_failed_start_removes_only_recognized_sender(tmp_path):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:2] == ['docker', 'compose'] and 'config' in args:
-            return subprocess.CompletedProcess(args, 0, source_config(tmp_path), '')
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            count = sum(c[:3] == args[:3] for c in calls)
-            if count <= 2:
-                return subprocess.CompletedProcess(args, 1, '', 'No such object: sys-agent')
-            return subprocess.CompletedProcess(args, 0, inspect(tmp_path, running=False), '')
-        if 'up' in args:
-            return subprocess.CompletedProcess(args, 1, '', 'failed')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+def test_refuses_renamed_competing_container(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch)
+    docker.containers = [{'ID': 'other', 'Names': 'custom', 'Image': 'unrelated',
+                          'Command': 'python -m ' + source_sender.SENDER_MODULE, 'Labels': ''}]
+    with pytest.raises(RuntimeError, match='conflicting sender container: custom'):
+        docker.activation().prepare()
+    assert not any(call[1] in ('stop', 'rm', 'start') for call in docker.calls)
+
+
+def test_residual_sender_prevents_new_start_and_restarting_old(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+    docker.on_stop = lambda _: docker.extra_processes.update({99: ['/app/sender']})
+    activation = docker.activation()
     activation.prepare()
-    with pytest.raises(RuntimeError, match='startup'):
+    with pytest.raises(RuntimeError, match='other sender processes'):
         activation.activate()
-    activation.recover()
-    assert ['docker', 'rm', '-f', 'sys-agent'] in calls
+    with pytest.raises(RuntimeError, match='other sender processes'):
+        activation.recover()
+    assert not any(call[1] == 'start' for call in docker.calls)
 
 
-def test_upgrade_failure_restores_pinned_image_and_previous_compose(tmp_path):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:2] == ['docker', 'compose'] and 'config' in args:
-            return subprocess.CompletedProcess(args, 0, source_config(tmp_path), '')
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            return subprocess.CompletedProcess(args, 0, inspect(tmp_path), '')
-        if args[:3] == ['docker', 'image', 'inspect']:
-            if '--format' in args:
-                return subprocess.CompletedProcess(args, 0, 'sha256:oldimage\n', '')
-            return subprocess.CompletedProcess(args, 1, '', 'not found')
-        if 'up' in args and '--build' in args:
-            return subprocess.CompletedProcess(args, 1, '', 'failed')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+def test_competitor_after_start_removes_only_ours_and_blocks_rollback(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+    docker.on_start = lambda _: docker.extra_processes.update({99: ['/app/sender']})
+    activation = docker.activation()
     activation.prepare()
-    with pytest.raises(RuntimeError, match='startup'):
+    with pytest.raises(RuntimeError, match='other sender processes'):
         activation.activate()
-    activation.recover()
-    assert any(call[:2] == ['docker', 'tag'] and call[-1] == 'old-sender:latest' for call in calls)
-    assert any('up' in call and '--no-build' in call for call in calls)
-    activation.finish()
-    assert any(call[:3] == ['docker', 'image', 'rm'] for call in calls)
+    with pytest.raises(RuntimeError, match='other sender processes'):
+        activation.recover()
+    assert ['docker', 'stop', 'new'] in docker.calls
+    assert ['docker', 'rm', 'new'] in docker.calls
+    assert ['docker', 'start', 'restored'] not in docker.calls
+    assert docker.extra_processes == {99: ['/app/sender']}
 
 
-def test_finish_removes_rollback_tag_even_if_old_image_is_running(tmp_path):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:3] == ['docker', 'image', 'inspect']:
-            return subprocess.CompletedProcess(args, 0, 'sha256:oldimage\n', '')
-        if args[:3] == ['docker', 'image', 'rm'] and '--force' not in args:
-            return subprocess.CompletedProcess(args, 1, '', 'container is using its referenced image')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run)
-    activation.previous = {'Image': 'sha256:oldimage'}
-    activation.pin = 'hwmonitor-mqtt-rollback:test'
-    activation.finish()
-    assert activation.pin is None
-    assert any(call[:3] == ['docker', 'image', 'rm'] and '--force' in call for call in calls)
-
-
-def test_upgrade_refuses_a_sender_replaced_after_preparation(tmp_path):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            count = sum(c[:3] == args[:3] for c in calls)
-            return subprocess.CompletedProcess(args, 0, inspect(tmp_path, container_id='old' if count == 1 else 'new'), '')
-        if args[:3] == ['docker', 'image', 'inspect']:
-            return subprocess.CompletedProcess(args, 0 if '--format' in args else 1, 'sha256:oldimage\n', '')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+def test_upgrade_refuses_a_sender_replaced_after_preparation(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+    activation = docker.activation()
     activation.prepare()
+    docker.current['Id'] = 'different'
     with pytest.raises(RuntimeError, match='changed'):
         activation.activate()
-    assert not any('up' in call for call in calls)
+    assert not any(call[1] in ('stop', 'rm', 'start') for call in docker.calls)
 
 
-def test_failed_upgrade_restores_source_before_restarting_old_container(tmp_path):
+def test_failed_upgrade_restores_source_before_restarting_old_container(tmp_path, monkeypatch):
     root, source = tmp_path / 'root', tmp_path / 'source'
     root.mkdir()
     source.mkdir()
@@ -157,63 +173,95 @@ def test_failed_upgrade_restores_source_before_restarting_old_container(tmp_path
         (source / name).write_text('new')
     (root / 'docker-compose.linux.yml').write_text('old')
     (root / '.env').write_text('private')
-    def run(args, **kwargs):
-        if args[:2] == ['docker', 'compose'] and 'config' in args:
-            return subprocess.CompletedProcess(args, 0, source_config(root), '')
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            return subprocess.CompletedProcess(args, 0, inspect(root), '')
-        if args[:3] == ['docker', 'image', 'inspect']:
-            return subprocess.CompletedProcess(args, 0 if '--format' in args else 1, 'sha256:oldimage\n', '')
-        if 'up' in args and '--build' in args:
+    docker = Docker(root, monkeypatch, existing=True)
+
+    def start(identity):
+        if identity == 'new':
             assert (root / 'hwmonitor_mqtt' / 'sender.py').read_text() == 'new'
-            return subprocess.CompletedProcess(args, 1, '', 'failed')
-        if 'up' in args and '--no-build' in args:
-            assert (root / 'hwmonitor_mqtt' / 'sender.py').read_text() == 'old'
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(root, run=run, sleep=lambda _: None, which=lambda _: None)
+            raise RuntimeError('startup failed')
+        assert (root / 'hwmonitor_mqtt' / 'sender.py').read_text() == 'old'
+
+    docker.on_start = start
+    activation = docker.activation()
     activation.prepare()
     with pytest.raises(RuntimeError, match='startup'):
         deploy_source(source, root, activation.activate, activation.recover)
     activation.finish()
     assert (root / '.env').read_text() == 'private'
     assert (root / 'docker-compose.linux.yml').read_text() == 'old'
+    assert ['docker', 'start', 'restored'] in docker.calls
+    assert any(call[:3] == ['docker', 'image', 'rm'] and '--force' in call for call in docker.calls)
 
 
-def test_active_native_pve_sender_blocks_docker_before_it_changes_anything(tmp_path):
+def test_active_native_pve_sender_blocks_docker_before_it_changes_anything(tmp_path, monkeypatch):
     calls = []
+    monkeypatch.setattr(source_sender, 'SYSTEMD_RUNTIME', tmp_path)
+    monkeypatch.setattr(source_sender, 'require_launchers', lambda: None)
+
     def run(args, **kwargs):
         calls.append(args)
-        if args[:2] == ['systemctl', 'show']:
-            return subprocess.CompletedProcess(args, 0,
-                'LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n', '')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: '/usr/bin/systemctl')
+        return subprocess.CompletedProcess(args, 0,
+            'LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n', '')
+
+    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None)
     with pytest.raises(RuntimeError, match='native'):
         activation.prepare()
     assert not any(args[0] == 'docker' for args in calls)
 
 
-@pytest.mark.parametrize('change', ['dockerfile', 'context', 'command', 'entrypoint', 'pull_policy', 'volume', 'working_dir', 'pythonpath'])
-def test_override_cannot_change_source_build_or_start_command(tmp_path, change):
-    calls = []
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:3] == ['docker', 'inspect', 'sys-agent']:
-            return subprocess.CompletedProcess(args, 1, '', 'No such object: sys-agent')
-        if args[:2] == ['docker', 'compose'] and 'config' in args:
-            service = {'build': {'context': str(tmp_path), 'dockerfile': 'Dockerfile.source'}}
-            if change == 'dockerfile': service['build']['dockerfile'] = 'Dockerfile'
-            if change == 'context': service['build']['context'] = str(tmp_path / 'elsewhere')
-            if change == 'command': service['command'] = ['old-sender']
-            if change == 'entrypoint': service['entrypoint'] = ['old-sender']
-            if change == 'pull_policy': service['pull_policy'] = 'always'
-            if change == 'volume': service['volumes'] = [{'target': '/app/hwmonitor_mqtt'}]
-            if change == 'working_dir': service['working_dir'] = '/old'
-            if change == 'pythonpath': service['environment'] = {'PYTHONPATH': '/old'}
-            return subprocess.CompletedProcess(args, 0, json.dumps({'services': {'sys_agent': service}}), '')
-        return subprocess.CompletedProcess(args, 0, '', '')
-    activation = DockerActivation(tmp_path, run=run, sleep=lambda _: None, which=lambda _: None)
+@pytest.mark.parametrize('change', [
+    {'build': {'context': '/elsewhere', 'dockerfile': 'Dockerfile.source'}},
+    {'build': {'context': '.', 'dockerfile': 'Dockerfile'}},
+    {'command': ['old-sender']}, {'entrypoint': ['old-sender']},
+    {'pull_policy': 'always'}, {'volumes': [{'target': '/app/hwmonitor_mqtt'}]},
+    {'working_dir': '/old'}, {'environment': {'PYTHONPATH': '/old'}},
+    {'container_name': 'renamed'}, {'pid': 'private'}, {'init': True},
+    {'depends_on': {'other_sender': {}}}, {'deploy': {'replicas': 2}},
+])
+def test_override_cannot_change_source_build_or_start_command(tmp_path, monkeypatch, change):
+    docker = Docker(tmp_path, monkeypatch)
+    docker.service.update(change)
+    activation = docker.activation()
     activation.prepare()
     with pytest.raises(RuntimeError, match='source'):
         activation.activate()
-    assert not any('up' in call for call in calls)
+    assert not any('create' in call or call[1] == 'start' for call in docker.calls)
+
+
+def test_first_failed_start_removes_only_the_recognized_candidate(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch)
+
+    def fail(_):
+        raise RuntimeError('startup failed')
+
+    docker.on_start = fail
+    activation = docker.activation()
+    activation.prepare()
+    with pytest.raises(RuntimeError, match='startup'):
+        activation.activate()
+    activation.recover()
+    assert docker.current is None
+    assert ['docker', 'stop', 'new'] in docker.calls
+    assert ['docker', 'rm', 'new'] in docker.calls
+    assert not any(call[:2] == ['docker', 'tag'] for call in docker.calls)
+
+
+def test_failed_restore_removes_the_restored_container(tmp_path, monkeypatch):
+    docker = Docker(tmp_path, monkeypatch, existing=True)
+
+    def start(identity):
+        if identity == 'new':
+            raise RuntimeError('startup failed')
+        docker.extra_processes[99] = ['/app/sender']
+
+    docker.on_start = start
+    activation = docker.activation()
+    activation.prepare()
+    with pytest.raises(RuntimeError, match='startup'):
+        activation.activate()
+    with pytest.raises(RuntimeError, match='other sender processes'):
+        activation.recover()
+    assert ['docker', 'stop', 'restored'] in docker.calls
+    assert ['docker', 'rm', 'restored'] in docker.calls
+    assert docker.current is None
+    assert activation.pin

@@ -1,0 +1,18 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "730270df3c8c9d950903bf1598f09a9c254febf515d49d5d415b538d72599b49",
+  "reviewer": "Codex /root/official_review",
+  "verdict": "pass",
+  "rationale": "安裝指南指向公開來源安裝器，分清正式更新與舊 Docker 遷移。移除要求兩支 PowerShell 清理程式逐字一致的檢查，改以同一案例驗證兩個入口的共同責任，未改編譯版發行邏輯。",
+  "findings": [],
+  "evidence": [
+    "基準 913e064daa10f491876f39eda740f78226b6d4dd，候選索引樹 1503af7fc3dcac0b92252ee44900b96de74ded8d，差異 SHA-256 4a09469ff650efb620a46cd10f98db104ffa422b843a8342992576a61741a928。已比對五份 packet 的指紋、候選檔案雜湊及與初審樹 fd09679f74e57434519370fc3105c6e9cb2583a1 間的完整修正差異。未變部分沿用本人初審。",
+    "核對 sender.distribution.mmd、docs/deployment/installation.md:1–125、tests/test_windows_package_activation.py:494–740 和 tests/test_windows_source_activation.py:456–512。兩條路徑都須先清掉舊虛擬環境的父子程序並保留已重用的 PID。",
+    "複核 tests/test_windows_source_activation.py:335–375，僅增列合併選項的外部程序衝突案例，未修改編譯版測試、安裝器或封裝依賴。",
+    "Orca verify 依 orca.yaml 執行 make check，Python 3.11、PowerShell 7.6.7、Compose 2.40.3。ruff 通過，pytest 983 通過、21 略過。Python 3.13 恢復背景訊號後重跑，983 通過、21 略過、24 個警告。"
+  ],
+  "limitations": [
+    "Windows 使用 Linux 上的 PowerShell 替身測試，尚未驗證原生 Windows 5.1、7、COM、SYSTEM 或實際排程。",
+    "未重建或安裝發行包，也未重新下載公開來源。"
+  ]
+}

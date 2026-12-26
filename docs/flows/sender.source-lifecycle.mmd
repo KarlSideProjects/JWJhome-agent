@@ -9,19 +9,19 @@ flowchart TD
     Y["Create protected installation directory and acquire lock"]
     F["Linux/PVE: identify target; recognize root-owned legacy source as replaceable data, verify stable paths and confirm writable root on terminal; restrict only root directory, acquire lock and prepare prerequisites"]
     H{"Linux Docker or native PVE"}
-    K["Check Docker conflicts and prepare local PVE identity"]
-    R["Check previous service or container; pin recognized previous Docker image when present"]
+    K["Check competing units, containers and host processes; identify the local PVE service"]
+    R["Check previous service or container identity and reject other sender launchers or processes; pin recognized previous Docker image when present"]
     G["Linux/PVE: preserve protected MQTT settings or prompt for host, port and credentials. Retry only invalid host or port on a terminal, default port 1883. Reject invalid redirected input. Create private settings"]
     AB{"Windows MQTT settings already saved?"}
     AC["Show saved broker host, port and username. Show whether a password is set. Ask whether to overwrite. Default to keep."]
     AD["Prompt for broker and credentials. Retry only invalid host or port on a terminal, default port 1883. Reject invalid redirected input. Create protected settings or stage the confirmed replacement."]
     I["Stage source inputs and preserve previous inputs"]
-    J["Reject conflicting Compose overrides; build the sender from the Python image pinned by digest and start it"]
-    L["Preserve PVE units, snapshot and runtime; install local adapter and Python sender; require expected command and stable PID"]
-    M["Preserve recognized Windows task, source and runtime. Stop the previous task and any sender process still running from this installation. Then apply any staged MQTT replacement. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
-    N["Start scheduled task and require it remains running; Full reports cached local filesystem capacity or null when unknown; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
+    J["Reject conflicting Compose overrides; stop and remove the owned container; build from the digest-pinned Python image; require no other sender before starting and verify one stable sender"]
+    L["Disable and stop the owned PVE service; preserve units, snapshot and runtime; install local adapter and Python sender; check before restart and require one stable PID with the expected command"]
+    M["Preserve recognized Windows task, source and runtime. Reject competing launchers and processes. Disable and stop the previous task and clean up only its identified process chain. Then apply any staged MQTT replacement. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
+    N["Require no sender, replace the same scheduled task and verify a single stable process chain; Full reports cached local filesystem capacity or null when unknown; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
     O["Commit source marker after stable activation; remove recovery data where possible"]
-    P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task. Restore replaced Windows MQTT settings before restarting the prior task. Retain private backup if recovery fails."]
+    P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task. Restore replaced Windows MQTT settings before restarting the prior task. Check for conflicts before restarting a restored sender. Retain private backup if recovery fails."]
     Q["Unknown installation, unsafe path, invalid archive or unavailable prerequisite stops the operation"]
     A --> B
     B -->|Windows| C

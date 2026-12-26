@@ -633,14 +633,6 @@ try { & $env:ACTIVATOR -ProjectRoot $env:ROOT -StagedPackage $env:STAGE -Source 
     assert (stage / 'sender.exe').read_text() == 'new'
 
 
-def test_sender_cleanup_functions_match():
-    source = ACTIVATOR.with_name('activate_source.ps1').read_text()
-    package = ACTIVATOR.read_text()
-    def cleanup(text):
-        return text[text.index('function Stop-LeftoverSender {'):text.index('function Stop-TaskAndWait {')]
-    assert cleanup(source) == cleanup(package), 'Stop-LeftoverSender must be changed in both installers together'
-
-
 def test_venv_child_outside_installation_stops_before_swap(tmp_path):
     root, stage = package_trees(tmp_path)
     shell = PROCESS_STUBS + r'''

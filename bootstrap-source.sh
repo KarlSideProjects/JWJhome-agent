@@ -289,7 +289,7 @@ flock -n 9 || { echo 'Another installation is running.' >&2; exit 1; }
 ensure_source_prerequisites "$target" "$ID" "$codename" "$tmp"
 if [[ $target == pve ]]; then
     if command -v docker >/dev/null 2>&1; then
-        if docker inspect sys-agent >/dev/null 2>"$tmp/docker-error"; then
+        if env -u DOCKER_CONTEXT DOCKER_HOST=unix:///var/run/docker.sock docker inspect sys-agent >/dev/null 2>"$tmp/docker-error"; then
             echo 'Existing Docker sender must be migrated before installing native PVE.' >&2; exit 1
         elif ! grep -qi 'No such object' "$tmp/docker-error"; then
             echo 'Cannot verify existing Docker sender.' >&2; exit 1

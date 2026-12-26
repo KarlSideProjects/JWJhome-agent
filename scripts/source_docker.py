@@ -3,25 +3,28 @@
 import json
 import os
 from pathlib import Path, PurePosixPath
-import shutil
 import socket
 import subprocess
 import time
 import uuid
 
+from scripts.source_sender import SENDER_MODULE, docker_environment, require_containers, require_processes, require_units
+
 
 class DockerActivation:
-    def __init__(self, root, run=subprocess.run, sleep=time.sleep, which=shutil.which):
+    def __init__(self, root, run=subprocess.run, sleep=time.sleep):
         self.root = Path(root).resolve()
         self.run = run
         self.sleep = sleep
-        self.which = which
         self.previous = None
         self.pin = None
         self.started = False
+        self.candidate_files = None
+        self.candidate_id = None
 
     def _run(self, args, *, env=None):
-        return self.run(args, check=False, capture_output=True, text=True, env=env)
+        return self.run(args, check=False, capture_output=True, text=True,
+                        env=docker_environment(env) if args[0] == 'docker' else env)
 
     def _inspect(self):
         result = self._run(['docker', 'inspect', 'sys-agent', '--format', '{{json .}}'])
@@ -73,6 +76,9 @@ class DockerActivation:
             mounts = [PurePosixPath(volume['target']) for volume in service.get('volumes', [])]
             environment = service.get('environment') or {}
             if (context != self.root or dockerfile.resolve() != self.root / 'Dockerfile.source'
+                    or service.get('container_name') != 'sys-agent' or service.get('pid') != 'host'
+                    or service.get('depends_on') or service.get('init') or service.get('scale', 1) != 1
+                    or (service.get('deploy') or {}).get('replicas', 1) != 1
                     or service.get('command') is not None or service.get('entrypoint') is not None
                     or service.get('pull_policy') not in (None, 'build')
                     or service.get('working_dir') not in (None, '/app')
@@ -82,19 +88,71 @@ class DockerActivation:
         except (KeyError, TypeError, ValueError, OSError) as error:
             raise RuntimeError('compose configuration does not run the source sender') from error
 
+    def _check(self, container=None, *, source=False):
+        require_units(self._run)
+        require_containers(self._run, container['Id'] if container else None)
+        pid = container['State']['Pid'] if container and container['State']['Running'] else 0
+        commands = [['python', '-m', SENDER_MODULE]] if source else ()
+        require_processes(pid, commands=commands, compiled=not source)
+
+    def _stop(self, container):
+        identity = container['Id']
+        if container['State']['Running'] and self._run(['docker', 'stop', identity]).returncode:
+            raise RuntimeError('cannot stop sender container')
+        current = self._inspect()
+        if current is None or current['Id'] != identity or current['State']['Running'] or current['State']['Pid'] != 0:
+            raise RuntimeError('sender container stop is unconfirmed')
+
+    def _remove(self, container):
+        self._stop(container)
+        if self._run(['docker', 'rm', container['Id']]).returncode:
+            raise RuntimeError('cannot remove stopped sender container')
+
+    def _create(self, files, build):
+        operation = ['create', '--build' if build else '--no-build', 'sys_agent']
+        if self._compose(files, operation).returncode:
+            raise RuntimeError('sender container creation failed')
+        current = self._inspect()
+        if (current is None or self._files(current) != files or current['State']['Running']
+                or current['State']['Pid'] != 0 or current['State']['Status'] not in ('created', 'exited')):
+            raise RuntimeError('cannot confirm the new stopped sender container')
+        return current
+
+    def _start(self, container, *, source=False):
+        self._check(container)
+        try:
+            if self._run(['docker', 'start', container['Id']]).returncode:
+                raise RuntimeError('sender startup failed')
+            previous_state = None
+            for _ in range(3):
+                self.sleep(1)
+                current = self._inspect()
+                if current is None or current['Id'] != container['Id']:
+                    raise RuntimeError('sender did not remain running')
+                self._files(current)
+                try:
+                    state = (current['Id'], current['State']['Pid'], current['RestartCount'])
+                    if not current['State']['Running'] or not isinstance(state[1], int) or state[1] <= 0:
+                        raise ValueError
+                    if previous_state is not None and previous_state != state:
+                        raise ValueError
+                except (KeyError, TypeError, ValueError) as error:
+                    raise RuntimeError('sender did not remain stable') from error
+                self._check(current, source=source)
+                previous_state = state
+        except BaseException:
+            current = self._inspect()
+            if current is not None and current['Id'] == container['Id'] and current['State']['Running']:
+                self._stop(current)
+            raise
+
     def prepare(self):
-        if self.which('systemctl'):
-            status = self._run(['systemctl', 'show', '--property=LoadState', '--property=ActiveState',
-                                '--property=UnitFileState', 'hwmonitor-mqtt-pve.service'])
-            fields = dict(line.split('=', 1) for line in status.stdout.splitlines() if '=' in line)
-            safe = ((fields.get('LoadState'), fields.get('ActiveState'), fields.get('UnitFileState'))
-                    in (('not-found', 'inactive', ''), ('loaded', 'inactive', 'disabled')))
-            if status.returncode or not safe:
-                raise RuntimeError('native PVE sender is active, enabled, or cannot be checked')
+        require_units(self._run)
         if self._run(['docker', 'compose', 'version']).returncode:
             raise RuntimeError('Docker Compose v2 is unavailable')
         self.previous = self._inspect()
         if self.previous is None:
+            self._check()
             return
         self._files(self.previous)
         try:
@@ -102,10 +160,11 @@ class DockerActivation:
                 raise ValueError
             image = self.previous['Image']
             reference = self.previous['Config']['Image']
-            if not image or not reference:
+            if not image or not reference or not self.previous['Id']:
                 raise ValueError
         except (KeyError, TypeError, ValueError) as error:
             raise RuntimeError('cannot identify previous sender image') from error
+        self._check(self.previous)
         pin = 'hwmonitor-mqtt-rollback:' + uuid.uuid4().hex
         if self._run(['docker', 'image', 'inspect', pin]).returncode == 0:
             raise RuntimeError('rollback image tag already exists')
@@ -127,42 +186,44 @@ class DockerActivation:
         if override.is_file():
             files.append(str(override))
         self._validate_source_compose(files)
+        self._check(current)
         self.started = True
-        if self._compose(files, ['up', '--build', '-d']).returncode:
-            raise RuntimeError('sender startup failed')
-        previous_state = None
-        for _ in range(3):
-            self.sleep(1)
-            current = self._inspect()
-            if current is None:
-                raise RuntimeError('sender did not remain running')
-            self._files(current)
-            try:
-                state = (current['Id'], current['State']['Pid'], current['RestartCount'])
-                if not current['State']['Running'] or not isinstance(state[1], int) or state[1] <= 0:
-                    raise ValueError
-                if previous_state is not None and previous_state != state:
-                    raise ValueError
-            except (KeyError, TypeError, ValueError) as error:
-                raise RuntimeError('sender did not remain stable') from error
-            previous_state = state
+        if current is not None:
+            self._remove(current)
+        self._check()
+        self.candidate_files = files
+        candidate = self._create(files, build=True)
+        self.candidate_id = candidate['Id']
+        self._start(candidate, source=True)
 
     def recover(self):
         if not self.started:
             return
         current = self._inspect()
         if current is not None:
-            self._files(current)
+            files = self._files(current)
+            if self.previous is not None and current['Id'] == self.previous['Id']:
+                if self.previous['State']['Running'] and not current['State']['Running']:
+                    self._start(current)
+                return
+            if files != self.candidate_files or self.candidate_id is not None and current['Id'] != self.candidate_id:
+                raise RuntimeError('cannot identify failed sender container for recovery')
+            self._remove(current)
+        self._check()
         if self.previous is None:
-            if current is not None and self._run(['docker', 'rm', '-f', 'sys-agent']).returncode:
-                raise RuntimeError('cannot remove failed sender')
             return
         self._check_pin()
         if self._run(['docker', 'tag', self.pin, self.previous['Config']['Image']]).returncode:
             raise RuntimeError('cannot restore previous sender image')
-        operation = ['up', '--no-build', '-d'] if self.previous['State']['Status'] == 'running' else ['create', '--no-build']
-        if self._compose(self._files(self.previous), operation).returncode:
-            raise RuntimeError('cannot restore previous sender container')
+        restored = self._create(self._files(self.previous), build=False)
+        if self.previous['State']['Running']:
+            try:
+                self._start(restored)
+            except BaseException:
+                current = self._inspect()
+                if current is not None and current['Id'] == restored['Id']:
+                    self._remove(current)
+                raise
 
     def _check_pin(self):
         result = self._run(['docker', 'image', 'inspect', '--format', '{{.Id}}', self.pin])

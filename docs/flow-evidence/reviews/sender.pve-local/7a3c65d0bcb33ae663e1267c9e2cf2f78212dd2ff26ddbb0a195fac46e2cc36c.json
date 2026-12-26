@@ -1,0 +1,18 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "7a3c65d0bcb33ae663e1267c9e2cf2f78212dd2ff26ddbb0a195fac46e2cc36c",
+  "reviewer": "Codex /root/official_review",
+  "verdict": "pass",
+  "rationale": "啟動和回復都使用已修正的程序檢查。短選項與模組連寫時也會拒絕啟動，仍能區分主機與來賓。",
+  "findings": [],
+  "evidence": [
+    "基準 913e064daa10f491876f39eda740f78226b6d4dd，候選索引樹 1503af7fc3dcac0b92252ee44900b96de74ded8d，差異 SHA-256 4a09469ff650efb620a46cd10f98db104ffa422b843a8342992576a61741a928。已比對五份 packet 的指紋、候選檔案雜湊及與初審樹 fd09679f74e57434519370fc3105c6e9cb2583a1 間的完整修正差異。未變部分沿用本人初審。",
+    "比對 sender.pve-local.mmd、bootstrap-source.sh:281–304、scripts/source_pve.py:1–357、scripts/source_sender.py:1–151、hwmonitor_mqtt/platforms/installers/pve.py 的 unit_text、_activate_local 和 install。核對 tests/test_source_pve.py:1–425 的停用、舊 override、快照回復、殘留程序和停用遷移容器。",
+    "複核 scripts/source_sender.py:18–21、33–50 與 tests/test_source_pve.py:402–425。獨立重跑隔離 PID 測試，以暫存同名模組實際啟動 -m MODULE、-mMODULE、-umMODULE、-um MODULE，四種都可辨識並阻擋啟動，退出後解除。systemd、drop-in 和 cron 對應測試通過。",
+    "針對程序、啟動來源及 Windows 衝突的 14 個案例，由修正前 9 失敗、5 通過變為全部通過。另核對隔離環境的一般安裝與衝突測試各兩例通過。",
+    "Orca verify 依 orca.yaml 執行 make check，Python 3.11、PowerShell 7.6.7、Compose 2.40.3。ruff 通過，pytest 983 通過、21 略過。Python 3.13 恢復背景訊號後重跑，983 通過、21 略過、24 個警告。"
+  ],
+  "limitations": [
+    "未操作正式主機、PVE 硬體或完整 VM，隔離程序測試不驗證感測器或 MQTT 收訊。"
+  ]
+}

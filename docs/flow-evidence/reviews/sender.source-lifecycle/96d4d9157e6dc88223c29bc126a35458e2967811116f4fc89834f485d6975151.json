@@ -1,0 +1,18 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "96d4d9157e6dc88223c29bc126a35458e2967811116f4fc89834f485d6975151",
+  "reviewer": "Codex /root/official_review",
+  "verdict": "pass",
+  "rationale": "排程名稱在測試程序內明確指定全域範圍。預查、兩次註冊、啟動、查詢與清理皆用相同名稱，清理時仍核對啟動指令，舊程序退出與新程序唯一性的斷言完整保留。",
+  "findings": [],
+  "evidence": [
+    "比較基準 913e064daa10f491876f39eda740f78226b6d4dd，候選樹 0e653f11551dc4ed5b6bac653d71798e55c9fc05，差異 SHA-256 de1a131ae147e90cde1ab737facb1734c1d6dbfa3993a2cf69e56b624ce8f1ba。已比對三份 packet、候選檔案雜湊和相對 f979879fc854ad13b0dbbae894892d0b736f5abe 的變動，僅測試與 manifest 所記 MD5 更新，其他內容沿用本人前次審查。",
+    "核對 sender.source-lifecycle.mmd、安裝指南與提供的固定版本指令、bootstrap-source.sh、bootstrap-source.ps1、scripts/source_linux_install.py、source_deploy.py、source_{sender,docker,pve}.py，以及 scripts/windows/activate_source.ps1:1–334 和任務安裝與啟動參數。用隔離 socket 的 Compose config 確認原始設定的 pid、容器名稱和 Dockerfile。",
+    "對照 tests/test_windows_source_activation.py:512–612 和 scripts/windows/activate_source.ps1:225–268。首輪 Windows CI 的失敗關鍵字與第三方目錄名稱相符。確認原測試在替代安裝器呼叫中取得 foreach 留下的 third_party。獨立重跑 PowerShell 替身，修正後兩次註冊皆為 HWMonitorMQTTSender。",
+    "Orca verify 依 orca.yaml 執行 make check，Python 3.11 共 983 通過、21 略過。3.13 共 983 通過、21 略過、24 個警告。"
+  ],
+  "limitations": [
+    "本次只在 Linux 覆測 PowerShell 動態範圍。Windows 的 5.1 和 7 實際排程驗收仍待新候選 CI 重跑。",
+    "未操作正式主機、Docker 或 PVE，未對外下載或安裝。"
+  ]
+}
