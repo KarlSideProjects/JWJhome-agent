@@ -7,12 +7,16 @@ done
 export PYTHONNOUSERSITE=1
 
 pinned_commit=
+doctor=false
 if (( $# )); then
-    [[ $# == 2 && $1 == --commit && $2 =~ ^[0-9a-f]{40}$ ]] || {
+    if [[ $# == 1 && $1 == --doctor ]]; then
+        doctor=true
+    elif [[ $# == 2 && $1 == --commit && $2 =~ ^[0-9a-f]{40}$ ]]; then
+        pinned_commit=$2
+    else
         echo 'Invalid source commit; expected --commit followed by 40 lowercase hexadecimal characters.' >&2
         exit 1
-    }
-    pinned_commit=$2
+    fi
 fi
 
 # Begin prerequisites
@@ -82,8 +86,66 @@ ensure_source_prerequisites() {
 
 root=${HWMONITOR_BOOTSTRAP_ROOT:-/opt/hwmonitor-mqtt}
 if [[ $(id -u) -ne 0 ]]; then
-    echo 'Run this installer as root.' >&2
+    if $doctor; then
+        echo 'Run --doctor as root to inspect sender processes and startup entries.' >&2
+    else
+        echo 'Run this installer as root.' >&2
+    fi
     exit 1
+fi
+if $doctor; then
+    command -v python3 >/dev/null 2>&1 || { echo 'Cannot run --doctor without Python 3.11 or newer.' >&2; exit 1; }
+    exec python3 -IB - "$root" <<'PY'
+import fcntl, importlib.util, os, pathlib, stat, sys
+
+if sys.version_info < (3, 11):
+    sys.exit('Python 3.11 or newer is required.')
+root = pathlib.Path(sys.argv[1])
+package = root / 'hwmonitor_mqtt'
+tools = package / '.source-tools'
+scripts = tools / 'scripts'
+
+def trusted(path, directory):
+    info = path.lstat()
+    return (info.st_uid == 0 and not (info.st_mode & 0o022)
+            and (stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode))
+
+try:
+    if (not root.is_absolute() or '..' in root.parts or not all(trusted(path, True) for path in (*root.parents, root))):
+        raise ValueError
+    lock = os.open(root / '.sender-install.lock', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    info = os.fstat(lock)
+    if info.st_uid != 0 or not stat.S_ISREG(info.st_mode):
+        raise ValueError
+    fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    if not all(trusted(path, True) for path in (package, tools, scripts)):
+        raise ValueError
+    required = [package / '__init__.py', package / 'platforms' / 'detect.py',
+                *(scripts / name for name in ('__init__.py', 'source_sender.py', 'source_docker.py', 'source_pve.py'))]
+    if not all(trusted(path, False) for path in required):
+        raise ValueError
+    # Python imports the installed package as well as the diagnostics.
+    for entry in package.rglob('*'):
+        if not trusted(entry, entry.is_dir()):
+            raise ValueError
+except (OSError, ValueError) as error:
+    print('Source commit: unknown')
+    print('Sender instances / legacy startup: not verified')
+    print('MQTT: not verified')
+    sys.exit('Another installation is running.' if isinstance(error, BlockingIOError)
+             else 'No trusted source diagnostics were found in the installation.')
+
+try:
+    for name, path in (('hwmonitor_mqtt', package), ('scripts', scripts)):
+        spec = importlib.util.spec_from_file_location(name, path / '__init__.py')
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    from scripts.source_sender import doctor
+    sys.exit(doctor(root))
+except (ImportError, OSError):
+    sys.exit('Cannot load trusted source diagnostics from the installation.')
+PY
 fi
 machine=$(uname -m)
 case "$machine" in

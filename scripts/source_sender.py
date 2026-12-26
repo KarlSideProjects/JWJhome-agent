@@ -4,10 +4,15 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
+import subprocess
+import sys
 
 
 PVE_UNIT = 'hwmonitor-mqtt-pve.service'
 SENDER_MODULE = 'hwmonitor_mqtt.agents.agent_sender_async'
+SOURCE_STAMP = Path('hwmonitor_mqtt/.source-commit')
+LEGACY_DOCKER_SCRIPT = '/app/agent.py'
 PROC = Path('/proc')
 DOCKER_SOCKET = Path('/var/run/docker.sock')
 SYSTEMD_RUNTIME = Path('/run/systemd/system')
@@ -18,9 +23,69 @@ CRON_SPOOL = Path('/var/spool/cron/crontabs')
 MODULE_ARG = re.compile(r'(?:-[a-zA-Z]*m)?' + re.escape(SENDER_MODULE))
 SENDER_COMMAND = re.compile(
     rf'(?<![\w.-])(?:{MODULE_ARG.pattern}|agent_sender(?:_async)?\.py|sys-agent(?:-esp)?)(?![\w.-])'
+    rf'|(?<![\w./-]){re.escape(LEGACY_DOCKER_SCRIPT)}(?![\w./-])'
     r'|/(?:hwmonitor-mqtt(?:-pve(?:/app)?)?|app)/sender\b', re.I)
 
 SENDER_NAME = re.compile(r'hwmonitor[-_.]?mqtt|jwjhome[-_.]?agent|sys[-_.]?agent|agent[-_.]?sender', re.I)
+
+
+def read_commit(path):
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, 'rb') as source:
+            info = os.fstat(source.fileno())
+            if stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022:
+                if match := re.fullmatch(rb'([0-9a-f]{40})\n?', source.read(42)):
+                    return match[1].decode('ascii')
+    except OSError:
+        pass
+    raise RuntimeError('source commit is missing, unreadable, or unrecognized')
+
+
+def require_source_commit(pid, commit):
+    if read_commit(PROC / str(pid) / 'cwd' / SOURCE_STAMP) != commit:
+        raise RuntimeError('running sender source commit does not match the expected source')
+
+
+def print_acceptance(commit, pid):
+    print(f'Source commit: {commit}')
+    print(f'Sender instances: 1 (PID {pid})')
+    print('Legacy startup: no conflicts found')
+    print('MQTT: not verified')
+
+
+def doctor(root):
+    from hwmonitor_mqtt.platforms.detect import detect_target
+
+    def run(args, **kwargs):
+        return subprocess.run(args, timeout=15, **kwargs)
+
+    marker = root / '.hwmonitor-mqtt-bootstrap'
+    try:
+        target = detect_target()
+        if target.system == 'linux' and target.distribution in ('debian', 'ubuntu', 'raspbian'):
+            from scripts.source_docker import DockerActivation
+            activation = DockerActivation(root, run=run)
+        elif target.system == 'pve':
+            from scripts.source_pve import PveActivation
+            activation = PveActivation(root, '/etc/hwmonitor-mqtt/pve.env', run=run)
+        else:
+            raise RuntimeError('unsupported or unrecognized host')
+        commit = read_commit(marker)
+        pid = activation.verify_source(commit)
+        if read_commit(marker) != commit:
+            raise RuntimeError('installed source commit changed during inspection')
+    except (RuntimeError, KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
+        print('Source commit: not verified')
+        print('Sender instances / legacy startup: not verified')
+        print('MQTT: not verified')
+        if isinstance(error, RuntimeError):
+            print(f'Sender verification failed: {error}', file=sys.stderr)
+        else:
+            print('Sender verification failed: cannot read local sender state', file=sys.stderr)
+        return 1
+    print_acceptance(commit, pid)
+    return 0
 
 
 def docker_environment(env=None):
@@ -40,6 +105,7 @@ def sender_processes(proc=PROC):
             argv = (entry / 'cmdline').read_bytes().rstrip(b'\0').decode(errors='replace').split('\0')
             command = Path(argv[0]).name
             if (command == 'sender' or SENDER_NAME.search(command)
+                    or re.fullmatch(r'python(?:[0-9.]+)?', command) and LEGACY_DOCKER_SCRIPT in argv[1:]
                     or any(MODULE_ARG.fullmatch(arg) or Path(arg).name in ('agent_sender.py', 'agent_sender_async.py')
                            for arg in argv[1:])):
                 # A PVE guest has its own PID namespace. Docker is also checked through its local daemon.
@@ -175,13 +241,13 @@ def require_containers(run, allowed_id=None, *, pve=False, disable_legacy_backup
             if backup.get('Service') != 'sys_agent':
                 raise RuntimeError(f'{conflict} (backup service label does not match)')
             if (backup.get('Path'), backup.get('Args')) not in (
-                    ('python', ['-m', SENDER_MODULE]), ('python', ['/app/agent.py']), ('/app/sender', [])):
+                    ('python', ['-m', SENDER_MODULE]), ('python', [LEGACY_DOCKER_SCRIPT]), ('/app/sender', [])):
                 raise RuntimeError(f'{conflict} (backup command does not match)')
             legacy_backup = container_id, name, backup
             continue
         if container_id != allowed_id and (
                 SENDER_NAME.search(' '.join((name, image, command)))
-                or '/app/sender' in command
+                or SENDER_COMMAND.search(command)
                 or 'com.docker.compose.service=sys_agent' in labels):
             raise RuntimeError(f'conflicting sender container: {name}')
     if legacy_backup is not None:

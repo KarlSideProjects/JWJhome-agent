@@ -65,6 +65,17 @@ def retain_log(raw, target):
     target.write_text(sanitize(text))
 
 
+def validate_guest(guest, source, platform):
+    required = ('first_install', 'reinstall', 'configuration_preserved', 'mqtt_first', 'mqtt_reinstalled',
+                'doctor_first', 'doctor_reinstalled')
+    if platform == 'pve':
+        required += ('legacy_backup_migrated',)
+    if (guest.get('source') != source or guest.get('platform') != platform
+            or not all(guest.get(key) is True for key in required)):
+        raise ValueError('incomplete or mismatched guest receipt')
+    return {key: True for key in required}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', required=True)
@@ -161,10 +172,7 @@ def main(argv=None):
         result = subprocess.check_output(['ssh', *options, '-p', str(port), 'debian@127.0.0.1',
                                          'sudo cat /home/debian/source-fixture/receipt.json'], stderr=log, timeout=30)
         guest = json.loads(result)
-        required = ('first_install', 'reinstall', 'configuration_preserved', 'mqtt_first', 'mqtt_reinstalled')
-        if guest.get('source') != args.source or guest.get('platform') != args.platform or not all(guest.get(key) is True for key in required):
-            raise ValueError('incomplete or mismatched guest receipt')
-        receipt.update({key: True for key in required}, status='passed')
+        receipt.update(validate_guest(guest, args.source, args.platform), status='passed')
     except BaseException as exc:
         receipt['error'] = type(exc).__name__
         raise

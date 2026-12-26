@@ -16,6 +16,7 @@ from hwmonitor_mqtt.platforms.installers.pve import (
 )
 from scripts.source_sender import (
     DOCKER_SOCKET, SENDER_MODULE, docker_environment, require_containers, require_processes, require_units,
+    require_source_commit,
 )
 
 
@@ -60,6 +61,7 @@ class PveActivation:
         self.units = Path(units)
         self.app = self.runtime / 'app'
         self.venv = self.runtime / 'venv'
+        self.source_command = [str(self.venv / 'bin' / 'python'), '-m', SENDER_MODULE]
         self.snapshot = Path(snapshot)
         self.adapter_units = (SNAPSHOT_TIMER, SNAPSHOT_SERVICE)
         self.adapter_states = {}
@@ -107,6 +109,22 @@ class PveActivation:
         _check_sender(self._run, pid, commands=self.previous_commands, compiled=True,
                       disable_legacy_backup_restart=disable_legacy_backup_restart)
 
+    def _require_source_command(self):
+        effective = self._run(['systemctl', 'show', '--property=ExecStart', '--value', SERVICE_NAME])
+        command = ' '.join(self.source_command)
+        if (effective.returncode or f' path={self.source_command[0]} ;' not in effective.stdout
+                or f' argv[]={command} ;' not in effective.stdout):
+            raise RuntimeError('PVE sender is not using the expected Python runtime')
+
+    def verify_source(self, commit):
+        active, enabled, pid = self._sender_state()
+        if not active or not enabled or os.path.lexists(self.override):
+            raise RuntimeError('cannot confirm the active and enabled native PVE source sender')
+        self._require_source_command()
+        _check_sender(self._run, pid, commands=(self.source_command,))
+        require_source_commit(pid, commit)
+        return pid
+
     def prepare(self):
         for path in (self.root, self.runtime, self.app, self.venv, self.units, self.unit, self.dropdir, self.override):
             _validate_trusted_path(path)
@@ -122,7 +140,6 @@ class PveActivation:
             raise RuntimeError('unrecognized existing PVE runtime')
         python = self.venv / 'bin' / 'python'
         binary = self.app / 'sender'
-        self.source_command = [str(python), '-m', SENDER_MODULE]
         self.previous_commands = ()
         if self.existed:
             lines = self.unit.read_text().splitlines()
@@ -216,9 +233,7 @@ class PveActivation:
                 output.write((result.stdout or '')[-524288:])
                 output.write((result.stderr or '')[-524288:])
             raise RuntimeError(f'PVE sender startup failed (exit {result.returncode}); private log: {log}')
-        effective = self._run(['systemctl', 'show', '--property=ExecStart', '--value', SERVICE_NAME])
-        if effective.returncode or 'path=' + str(self.venv / 'bin' / 'python') not in effective.stdout:
-            raise RuntimeError('PVE sender is not using the expected Python runtime')
+        self._require_source_command()
         previous_pid = None
         for _ in range(3):
             self.sleep(1)

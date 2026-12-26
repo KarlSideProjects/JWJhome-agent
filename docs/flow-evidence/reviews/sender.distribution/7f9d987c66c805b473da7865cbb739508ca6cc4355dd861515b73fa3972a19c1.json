@@ -1,0 +1,19 @@
+{
+  "feature": "sender.distribution",
+  "fingerprint": "7f9d987c66c805b473da7865cbb739508ca6cc4355dd861515b73fa3972a19c1",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "來源版的本機狀態與 MQTT 收訊仍分開說明，公開文件與編譯發行入口未因修正而變更。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "核讀 sender.distribution.mmd、contracts.md、README.md:20–65 及 docs/deployment/installation.md:10–32。指令與 bootstrap-source.sh、bootstrap-source.ps1 的參數相符。",
+    "核對 bootstrap.ps1:72–88 和 bootstrap.sh 的發行資產與回復路徑，兩者對基準均無改動。",
+    "本輪與初審的 sender.distribution 指紋一致。三個修改點均不在發行下載與資產驗證路徑。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "未測正式公開下載。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

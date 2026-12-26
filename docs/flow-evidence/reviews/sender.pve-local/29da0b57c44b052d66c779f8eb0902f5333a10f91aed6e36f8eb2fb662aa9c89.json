@@ -1,0 +1,19 @@
+{
+  "feature": "sender.pve-local",
+  "fingerprint": "29da0b57c44b052d66c779f8eb0902f5333a10f91aed6e36f8eb2fb662aa9c89",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "唯讀檢查會拒絕可能自動重啟的舊備份，既有 PVE 升級才能調整符合身分的已退出容器。原生服務與快照讀取路徑維持原狀。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "核對 sender.pve-local.mmd、contracts.md、scripts/source_pve.py:33–37、89–176、214–245 及 scripts/source_sender.py 的檔案、命令列與容器檢查。hwmonitor_mqtt/platforms/installers/pve.py:295–304 會把含版本檔的套件複製到執行目錄。",
+    "tests/test_source_pve.py 驗證備份政策與唯讀操作，tests/test_source_bootstrap.py 涵蓋鎖定。legacy-container.log 記錄指定容器由 exited 0 unless-stopped 變成 exited 0 no，重複預檢仍成功。",
+    "本輪直接輸入 tests/test_source_bootstrap.py 只將 fcntl 匯入移入 Linux 鎖定測試。legacy-green.log 記錄拒絕備份後，再由升級預檢保留原容器 ID、已退出及 PID 0，重啟策略由 unless-stopped 改為 no，重複預檢成功。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "實際容器測試配合模擬 systemd，未實跑完整 PVE VM 或硬體。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

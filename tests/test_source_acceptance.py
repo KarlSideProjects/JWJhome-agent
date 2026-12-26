@@ -281,3 +281,46 @@ def test_vm_workflow_enables_kvm_before_acceptance():
     prerequisites = workflow.split("- name: Install full VM prerequisites", 1)[1].split("- name:", 1)[0]
     assert "if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi" in prerequisites
     assert workflow.index(prerequisites) < workflow.index("python3 scripts/release-tests/source_acceptance.py")
+
+
+def test_readme_command_downloads_only_the_local_candidate(tmp_path, monkeypatch):
+    (tmp_path / 'source').write_text('b' * 40)
+    (tmp_path / 'bootstrap-source.sh').write_text('echo local-candidate')
+    (tmp_path / 'README.md').write_bytes((ROOT / 'README.md').read_bytes())
+    monkeypatch.setattr(fixture.subprocess, 'call', lambda *args: pytest.fail('live candidate fetch'))
+    import shlex
+    line = fixture.bootstrap_command(tmp_path)[2]
+    url, = [arg for arg in shlex.split(line) if arg.startswith('https://')]
+    dest = tmp_path / 'download'
+    assert fixture.download([url, '-o', str(dest)], tmp_path) == 0
+    assert dest.read_text() == 'echo local-candidate'
+    with pytest.raises(ValueError, match='unexpected candidate'):
+        fixture.download([url.replace('/master/', '/wrong/')], tmp_path)
+
+
+def test_pve_receipt_requires_legacy_migration_and_doctor():
+    guest = dict.fromkeys(('first_install', 'reinstall', 'configuration_preserved', 'mqtt_first',
+                           'mqtt_reinstalled', 'doctor_first', 'doctor_reinstalled'), True)
+    guest.update(source='a' * 40, platform='linux-x64')
+    acceptance.validate_guest(guest, guest['source'], 'linux-x64')
+    guest['platform'] = 'pve'
+    with pytest.raises(ValueError):
+        acceptance.validate_guest(guest, guest['source'], 'pve')
+    guest['legacy_backup_migrated'] = True
+    assert acceptance.validate_guest(guest, guest['source'], 'pve')['legacy_backup_migrated']
+    for key in guest:
+        with pytest.raises(ValueError):
+            acceptance.validate_guest({**guest, key: 1}, guest['source'], 'pve')
+
+
+@pytest.mark.parametrize(('reason', 'expected'), [
+    ('conflicting sender container: sys-agent-before-native '
+     '(only an existing PVE upgrade can disable backup restart)', 0),
+    ('Cannot load trusted source diagnostics from the installation.', 1),
+])
+def test_pve_guest_demands_the_specific_backup_conflict(tmp_path, reason, expected):
+    guest = (HERE / 'source_guest.sh').read_text()
+    probe = guest[guest.index('    if bash bootstrap-source.sh --doctor'):guest.index('    test "$(docker inspect -f "$state"')]
+    (tmp_path / 'bootstrap-source.sh').write_text('echo "Sender verification failed: $reason" >&2\nexit 1\n')
+    result = subprocess.run(['bash', '-ec', probe], cwd=tmp_path, env={**os.environ, 'reason': reason})
+    assert result.returncode == expected

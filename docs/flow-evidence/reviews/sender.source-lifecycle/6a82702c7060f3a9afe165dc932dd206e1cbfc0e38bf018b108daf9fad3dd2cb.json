@@ -1,0 +1,20 @@
+{
+  "feature": "sender.source-lifecycle",
+  "fingerprint": "6a82702c7060f3a9afe165dc932dd206e1cbfc0e38bf018b108daf9fad3dd2cb",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "初審三項缺陷均已修正。Windows 識別改名舊容器與 Compose 服務標籤，Linux 要求容器明確執行中，PVE 驗收只接受預期的備份衝突。原有程序鏈、鎖定、來源版本與本機不驗證 MQTT 的規則仍成立。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "核對 sender.source-lifecycle.mmd、相依的 distribution、pve-local 與 contracts.md。檢查 bootstrap-source.sh、bootstrap-source.ps1、scripts/source_deploy.py、source_linux_install.py、source_sender.py、source_docker.py、source_pve.py 及 scripts/windows/activate_source.ps1 的上鎖、舊版參數、驗證、標記與失敗回復。",
+    "scripts/windows/activate_source.ps1:77–83 與 tests/test_windows_source_doctor.py:83–90 已加入舊命令及標籤檢查。對照 windows-old-red.log 和 old-green.log，另以原有 PowerShell TASK_STUBS 直接執行新函式。舊腳本、編譯命令、模組命令及兩種標籤排序均遭拒絕，sys_agent2 對照組保留正確 PID 11，未輸出測試私密字串。",
+    "scripts/source_docker.py:100–113、tests/test_source_docker.py:306–317 與 docker-status-red.log 顯示修正前四種狀態皆漏判。另以同一 Docker 測試替身重跑，paused、restarting、unknown、缺少狀態均遭拒絕，running 回傳 PID 123。",
+    "scripts/release-tests/source_guest.sh:74–76 比對舊備份的完整錯誤行及容器狀態。核對 reason-red.log、tests/test_source_acceptance.py:316–327 與 legacy-green.log。另用 Bash 重跑該段，將衝突日誌導向記憶體，確認只接受指定衝突，診斷成功或無法載入均使該段失敗。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "Windows 以本機 PowerShell 模擬工作排程與 Docker，Linux 狀態測試替代版本檔核對。未實跑 Windows 主機或完整 PVE VM。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

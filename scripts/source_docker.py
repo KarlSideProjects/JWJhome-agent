@@ -8,7 +8,9 @@ import subprocess
 import time
 import uuid
 
-from scripts.source_sender import SENDER_MODULE, docker_environment, require_containers, require_processes, require_units
+from scripts.source_sender import (
+    SENDER_MODULE, docker_environment, require_containers, require_processes, require_source_commit, require_units,
+)
 
 
 class DockerActivation:
@@ -94,6 +96,21 @@ class DockerActivation:
         pid = container['State']['Pid'] if container and container['State']['Running'] else 0
         commands = [['python', '-m', SENDER_MODULE]] if source else ()
         require_processes(pid, commands=commands, compiled=not source)
+
+    def verify_source(self, commit):
+        current = self._inspect()
+        if not current or str(self.root / 'docker-compose.source.yml') not in self._files(current):
+            raise RuntimeError('cannot identify a running Docker source sender')
+        try:
+            state = current['State']
+            pid = state['Pid']
+            if state['Status'] != 'running' or state['Running'] is not True or type(pid) is not int or pid <= 1:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            raise RuntimeError('cannot confirm Docker source sender process') from None
+        self._check(current, source=True)
+        require_source_commit(pid, commit)
+        return pid
 
     def _stop(self, container):
         identity = container['Id']

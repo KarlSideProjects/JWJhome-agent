@@ -9,6 +9,7 @@ import tempfile
 from scripts.source_deploy import deploy_source
 from scripts.source_docker import DockerActivation
 from scripts.source_config import ensure_config
+from scripts.source_sender import print_acceptance
 
 
 def install_linux(source, root, commit, activation, *, target='linux'):
@@ -21,8 +22,11 @@ def install_linux(source, root, commit, activation, *, target='linux'):
     if marker.is_symlink():
         raise ValueError('untrusted installation marker')
 
+    pid = None
     def activate():
+        nonlocal pid
         activation.activate()
+        pid = activation.verify_source(commit)
         descriptor, temporary = tempfile.mkstemp(prefix='.source-marker-', dir=root)
         try:
             with os.fdopen(descriptor, 'w', encoding='utf-8') as output:
@@ -38,7 +42,7 @@ def install_linux(source, root, commit, activation, *, target='linux'):
     activation.prepare()
     try:
         ensure_config(root / '.env', target)
-        deploy_source(source, root, activate, recover)
+        deploy_source(source, root, activate, recover, commit=commit)
     except BaseException:
         if not activation.started:
             activation.finish()
@@ -47,6 +51,7 @@ def install_linux(source, root, commit, activation, *, target='linux'):
         activation.finish()
     except (OSError, RuntimeError) as error:
         print(f'Sender is running; recovery data retained: {error}', file=sys.stderr)
+    print_acceptance(commit, pid)
 
 
 if __name__ == '__main__':

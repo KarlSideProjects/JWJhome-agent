@@ -1,0 +1,19 @@
+{
+  "feature": "sender.compiled-lifecycle",
+  "fingerprint": "26e37f7486ceb67396a1c4eaa4e775b28f3ad7c525149051ec42f5f27cc16407",
+  "reviewer": "Codex 獨立審查代理 sender_independent",
+  "verdict": "pass",
+  "rationale": "編譯版仍由原有入口啟動和回復，來源 VM 的錯誤判別沒有變更編譯版的驗收條件。",
+  "findings": [],
+  "evidence": [
+    "基準 49709c0e030a41bbd3e4da1ffe437eb4033f1d72，候選索引樹 babced13cf1ba1517255f2bb07d42f00f9e9d847。本批第一次缺陷複核，沿用本人初審樹 f48a4d6f9aec2def2b50ff3162704b72b9085c72 未變動的查核內容。已比對兩樹的八檔差異及索引，重跑 flow_checker.py explain --staged 核對七項指紋。",
+    "對照 sender.compiled-lifecycle.mmd、sender.distribution.mmd、sender.build.mmd 與 docs/deployment/installation.md:10–32。編譯版入口未新增 Doctor。",
+    "核讀 bootstrap.sh:144–259、bootstrap.ps1:72–88、scripts/windows/activate_sender_package.ps1 的停舊與回復路徑及 tests/test_windows_package_activation.py 的失敗回復案例。.github/workflows/sender-linux-build.yml:97–122 仍使用編譯版驗收。",
+    "本輪由 sender.build 傳遞指紋變更。scripts/release-tests/source_guest.sh 的新條件限來源 PVE 分支，編譯版工作流程與啟動器均未變動。",
+    "核讀候選版 recheck311.log 與 recheck313.log。兩版 make check 的 Ruff 均通過，pytest 各 1046 通過、21 跳過。3.13 另有 24 則警告。"
+  ],
+  "limitations": [
+    "未重新打包或啟動編譯版。",
+    "圖譜早於本次變更，已直接核對候選檔案及差異。未對遠端 CI、正式主機或正式 broker 驗收。"
+  ]
+}

@@ -1,7 +1,7 @@
 flowchart TD
-    A["User starts the platform one-line source installer"]
+    A["Start source installation or read-only diagnostics"]
     B{"Windows or Linux/PVE"}
-    C["Check privileged platform; on Windows x64 under 32-bit PowerShell hand off to native 64-bit PowerShell after ancestor trust checks; verify trusted paths and prior installation"]
+    C["Check privileged platform; on Windows x64 under 32-bit PowerShell hand off to native 64-bit PowerShell after ancestor trust checks; verify trusted paths and prior installation. Doctor requires native elevation and trusted installed tools"]
     D["Windows accepts a validated full commit or resolves master; Linux resolves master through API or Git references on API failure; download source and validator for that commit"]
     E["Require the pinned commit under the exact old or renamed repository root; reject mixed roots, unsafe paths, links, duplicates and excessive sizes"]
     W{"Windows installation already exists?"}
@@ -15,22 +15,23 @@ flowchart TD
     AB{"Windows MQTT settings already saved?"}
     AC["Show saved broker host, port and username. Show whether a password is set. Ask whether to overwrite. Default to keep."]
     AD["Prompt for broker and credentials. Retry only invalid host or port on a terminal, default port 1883. Reject invalid redirected input. Create protected settings or stage the confirmed replacement."]
-    I["Stage source inputs and preserve previous inputs"]
+    I["Stage Linux source with the candidate commit stamp and diagnostic tools. Preserve previous inputs"]
     J["Reject conflicting Compose overrides; stop and remove the owned container; build from the digest-pinned Python image; require no other sender before starting and verify one stable sender"]
     L["Disable and stop the owned PVE service; preserve units, snapshot and runtime; install local adapter and Python sender; check before restart and require one stable PID with the expected command"]
     M["Preserve recognized Windows task, source and runtime. Reject competing launchers and processes. Disable and stop the previous task and clean up only its identified process chain. Then apply any staged MQTT replacement. Install Python, reuse hardware dependencies or download pinned defaults and verify SHA-256."]
     N["Require no sender, replace the same scheduled task and verify a single stable process chain; Full reports cached local filesystem capacity or null when unknown; Windows full polls Docker with versioned guest inventory; CLI path can be configured; ESP omits it"]
-    O["Commit source marker after stable activation; remove recovery data where possible"]
+    O["Recheck the single sender and competing launchers. Linux checks the live process source stamp. Only installs commit the marker after stable activation and clean up recovery data. Report commit, PID, instance count and local launcher status. MQTT remains unverified locally"]
     P["On failure attempt to restore prior inputs, PVE units, snapshot and service or task. Restore replaced Windows MQTT settings before restarting the prior task. Check for conflicts before restarting a restored sender. Retain private backup if recovery fails."]
     Q["Unknown installation, unsafe path, invalid archive or unavailable prerequisite stops the operation"]
     A --> B
     B -->|Windows| C
     B -->|Linux/PVE| C
-    C -->|Windows| W
+    C -->|Doctor: inspect installed source without updating| O
+    C -->|Windows install| W
     W -->|Existing| X
     X --> D
     W -->|New| D
-    C -->|Linux/PVE| D
+    C -->|Linux/PVE install| D
     D --> E
     E -->|Windows new| Y
     E -->|Windows existing| AB
@@ -60,5 +61,5 @@ flowchart TD
     C -->|failure| Q
     E -->|failure| Q
     F -->|failure| Q
-    AA["Hosted PR bootstrap fixtures; scheduled or dispatched isolated source guest validates install, reinstall, settings and live MQTT; retain sanitized receipt and clean owned resources; scheduled failures open or update the same triage issue"]
+    AA["Hosted PR bootstrap fixtures; scheduled or dispatched isolated source guest validates install, reinstall, read-only diagnostics, PVE legacy backup migration, settings and fresh MQTT; retain sanitized receipt and clean owned resources; scheduled failures open or update the same triage issue"]
     AA -->|candidate under test| A

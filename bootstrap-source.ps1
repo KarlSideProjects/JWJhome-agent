@@ -1,9 +1,9 @@
-param([string]$Commit = '')
+param([string]$Commit = '', [switch]$Doctor)
 
+if ($Doctor -and $PSBoundParameters.ContainsKey('Commit')) { throw 'Doctor checks the installed source and does not take a commit.' }
 if ($PSBoundParameters.ContainsKey('Commit') -and $Commit -cnotmatch '\A[a-f0-9]{40}\z') { throw 'Invalid source commit.' }
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:ProgramData 'hwmonitor-mqtt'
-$temp = Join-Path $env:ProgramData ('hwmonitor-mqtt-stage-' + [guid]::NewGuid().ToString('N'))
 # Begin source download
 function Get-VerifiedSource([string]$WorkDirectory, [string]$PinnedCommit = '') {
     $commit = $PinnedCommit
@@ -165,12 +165,42 @@ function Assert-TrustedPythonAlias($Item) {
 }
 # End Python alias check
 # End trusted path checks
+
+function Get-ActivationParameterNames([string]$Path) {
+    $ast = [scriptblock]::Create([IO.File]::ReadAllText($Path)).Ast
+    $ast.ParamBlock.Parameters.Name.VariablePath.UserPath
+}
+
+function Invoke-SourceDoctor {
+    $activator = Join-Path $root 'scripts/windows/activate_source.ps1'
+    $lock = $null
+    try {
+        try {
+            Assert-TrustedItem $root $false
+            $lockPath = Join-Path $root '.source-install.lock'
+            Assert-TrustedItem $lockPath $false
+            $lock = [IO.File]::Open($lockPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            foreach ($relative in @('scripts', 'scripts/windows', 'scripts/windows/activate_source.ps1', '.hwmonitor-mqtt-bootstrap')) {
+                Assert-TrustedItem (Join-Path $root $relative) $false
+            }
+            $parameters = @(Get-ActivationParameterNames $activator)
+        } catch { throw 'Cannot inspect a trusted Windows source installation. An installation may be in progress.' }
+        if ('Doctor' -notin $parameters) { throw 'The installed Windows source does not support Doctor. Sender state and MQTT are not verified.' }
+        & $activator -ProjectRoot $root -Doctor
+    } finally { if ($lock) { $lock.Dispose() } }
+}
+
 $ancestor = Split-Path -Parent $root
 while ($ancestor) {
     Assert-TrustedItem $ancestor $true
     $next = Split-Path -Parent $ancestor
     if ($next -eq $ancestor) { break }
     $ancestor = $next
+}
+if ($Doctor) {
+    if ([IntPtr]::Size -ne 8) { throw 'Run Doctor from elevated 64-bit PowerShell.' }
+    Invoke-SourceDoctor
+    return
 }
 if ([IntPtr]::Size -ne 8) {
     $relaunchDir = Join-Path $env:ProgramData ('hwmonitor-mqtt-relaunch-' + [guid]::NewGuid().ToString('N'))
@@ -190,6 +220,7 @@ if ([IntPtr]::Size -ne 8) {
     }
     return
 }
+$temp = Join-Path $env:ProgramData ('hwmonitor-mqtt-stage-' + [guid]::NewGuid().ToString('N'))
 $lockHandle = $null
 if (Test-Path $root) {
     Assert-TrustedItem $root $false
@@ -232,6 +263,7 @@ try {
     $verified = Get-VerifiedSource -WorkDirectory $temp -PinnedCommit $Commit
     $staged = $verified.Path
     $activator = Join-Path $staged 'scripts/windows/activate_source.ps1'
+    $activationParameters = @(Get-ActivationParameterNames $activator)
     if (-not (Test-Path $root)) {
         New-Item -ItemType Directory -Path $root | Out-Null
         $rootAcl = [Security.AccessControl.DirectorySecurity]::new()
@@ -273,11 +305,8 @@ try {
         $overwrite = "$answer".Trim() -in @('y', 'yes')
     }
     if (-not $existingEnv -or $overwrite) {
-        if ($overwrite) {
-            $activationParameters = [scriptblock]::Create([IO.File]::ReadAllText($activator)).Ast.ParamBlock.Parameters
-            if ('StagedEnv' -notin $activationParameters.Name.VariablePath.UserPath) {
-                throw 'The selected source commit does not support overwriting MQTT settings.'
-            }
+        if ($overwrite -and 'StagedEnv' -notin $activationParameters) {
+            throw 'The selected source commit does not support overwriting MQTT settings.'
         }
         $interactive = -not [Console]::IsInputRedirected
         Write-Host 'MQTT setup: enter the broker name or IP, then the port. Press Enter for 1883. Ctrl+C cancels.'
@@ -346,6 +375,9 @@ try {
         throw "Source activation failed with exit code $activatorExit."
     }
     Remove-Item -LiteralPath (Join-Path $root '.hwmonitor-mqtt-bootstrap-pending') -Force -ErrorAction SilentlyContinue
+    if ('Doctor' -notin $activationParameters) {
+        Write-Warning 'The selected source does not support post-install verification. Sender instances and legacy startup: not verified. MQTT: not verified.'
+    }
     Write-Output "Sender source $($verified.Commit) installed and started from $root."
 }
 finally {

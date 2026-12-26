@@ -10,9 +10,12 @@ flowchart TD
     I["Partial SMART failures expose errors, retain affected alerts and old time, and do not report healthy"]
     J["Stale or invalid snapshot: guest error and SMART unavailable; preserve last known data"]
     K["Before stopping the known native sender, check for competitors. For an identified, exited sys-agent-before-native backup with unless-stopped, match the legacy Python script, module or compiled command before disabling restart and verifying it. Keep that policy on failure. On failure restore prior units, runtime and snapshot; restart only after confirming no conflict"]
-    L["Tests cover trusted install paths, fixed command, collection, snapshot, sender and recovery"]
+    L["Tests cover trusted install paths, fixed command, collection, snapshot, sender, diagnostics and recovery"]
     M["Direct source installer rejects an existing runtime and directs source upgrade"]
     N["Isolated systemd smoke validates runtime parent and uses root-GID pvesh fixture; verify live snapshot, reader permissions and fresh MQTT; clean only owned resources"]
+    O["Read-only checks require one enabled and active native sender, matching live commit stamp and no conflicting launchers. An auto-restarting backup fails inspection without mutation"]
+    B -->|verify source before committing marker| O
+    O -->|failed during install| K
     N --> B
     A --> B
     M --> A
